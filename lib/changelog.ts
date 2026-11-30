@@ -17,7 +17,7 @@ export interface Release {
 export const CHANGELOG: Release[] = [
   {
     version: "1.3.0",
-    date: "2026-11-25T14:30:00-03:00",
+    date: "2026-11-30T12:13:00-03:00",
     title: "Rivalidades e conquistas",
     changes: [
       {
