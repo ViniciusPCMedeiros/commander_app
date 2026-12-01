@@ -1,8 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateAICompletion } from "@/lib/ai";
-import { commanderLabel, formatDate, HIDDEN_PLAYER } from "@/lib/format";
-import { scoreMatch } from "@/lib/scoring";
+import { commanderLabel, formatDate, formatPoints, HIDDEN_PLAYER } from "@/lib/format";
+import { SCORING_SUMMARY, scoreMatch } from "@/lib/scoring";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { ACHIEVEMENT_BY_ID, isHighlight, loadAchievements, RARITY_LABEL } from "@/lib/achievements";
 import type { MatchWithParticipants } from "@/lib/types";
@@ -239,15 +239,15 @@ function summaryToPrompt(s: WeekSummary): string {
     `Partidas por jogador: ${s.gamesByPlayer.map(([n, c]) => `${n}: ${c}`).join(", ") || "nenhuma"}.`,
     `Eliminações causadas: ${s.killsByPlayer.map(([n, c]) => `${n}: ${c}`).join(", ") || "não registradas"}.`,
     "",
-    "PONTOS DA SEMANA (vitória +4; abate de 0 a +2 conforme o tipo — combo conta como abate, mas não pontua; morte por conta própria −1):",
+    `PONTOS DA SEMANA (${SCORING_SUMMARY}):`,
     ...s.weekScores.map(
-      (w) => `- ${w.name}: ${w.points} pts (${w.wins}V, ${w.kills} abates, ${w.deaths} mortes em ${w.games} partidas)`,
+      (w) => `- ${w.name}: ${formatPoints(w.points)} pts (${w.wins}V, ${w.kills} abates, ${w.deaths} mortes em ${w.games} partidas)`,
     ),
     "",
     "RANKING GERAL POR PONTOS (posição atual; entre parênteses, a posição antes desta semana):",
     ...s.standings.map(
       (r) =>
-        `- ${r.position}º ${r.name}: ${r.points} pts (${r.before === null ? "estreou no ranking esta semana" : `antes ${r.before}º`})`,
+        `- ${r.position}º ${r.name}: ${formatPoints(r.points)} pts (${r.before === null ? "estreou no ranking esta semana" : `antes ${r.before}º`})`,
     ),
     "",
     `Primeira partida no grupo esta semana: ${s.firstMatches.join(", ") || "ninguém"}.`,
@@ -296,7 +296,7 @@ function fallbackNewspaper(s: WeekSummary): string {
     "#### 🏆 Placar da semana",
     ...s.weekScores.map(
       (w) =>
-        `- ${w.name}: ${w.points} pts · ${w.wins} vitória${w.wins === 1 ? "" : "s"} · ⚔ ${w.kills} · ☠ ${w.deaths}`,
+        `- ${w.name}: ${formatPoints(w.points)} pts · ${w.wins} vitória${w.wins === 1 ? "" : "s"} · ⚔ ${w.kills} · ☠ ${w.deaths}`,
     ),
     "",
     "#### 🎲 Quem mais sentou à mesa",

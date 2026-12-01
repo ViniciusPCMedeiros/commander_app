@@ -213,6 +213,24 @@ export async function setCardProxy(cardId: string, isProxy: boolean) {
   return {};
 }
 
+/** Marca (ou desmarca) várias cartas do deck como proxy de uma vez (ex.: as que faltam na coleção). */
+export async function setDeckCardsProxy(deckId: string, cardIds: string[], isProxy: boolean) {
+  const { supabase } = await requireUser();
+  if (!cardIds.length) return { count: 0 };
+  if (cardIds.length > 250) return { error: "Cartas demais de uma vez." };
+  const { data, error } = await supabase
+    .from("deck_cards")
+    .update({ is_proxy: isProxy })
+    .eq("deck_id", deckId)
+    .eq("is_commander", false)
+    .in("id", cardIds)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Cartas não encontradas ou sem permissão." };
+  revalidateDeck(deckId);
+  return { count: data.length };
+}
+
 const frontKey = (name: string) => name.split(" // ")[0].trim().toLowerCase();
 
 function revalidateDeck(deckId: string) {
@@ -224,9 +242,15 @@ function revalidateDeck(deckId: string) {
 
 /**
  * Adiciona uma carta ao deck pelo nome (confirmado na Scryfall). Se ela já estiver
- * na lista, soma as cópias. O RLS de deck_cards garante que só o dono/root edite.
+ * na lista, soma as cópias. asProxy marca a carta nova como proxy. O RLS de deck_cards
+ * garante que só o dono/root edite.
  */
-export async function addDeckCard(deckId: string, name: string, quantity = 1): Promise<{ error?: string; name?: string }> {
+export async function addDeckCard(
+  deckId: string,
+  name: string,
+  quantity = 1,
+  asProxy = false,
+): Promise<{ error?: string; name?: string }> {
   const { supabase } = await requireUser();
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return { error: "Quantidade inválida." };
   const card = await getCardByName(name.trim());
@@ -244,7 +268,7 @@ export async function addDeckCard(deckId: string, name: string, quantity = 1): P
     ? await supabase.from("deck_cards").update({ quantity: same.quantity + quantity }).eq("id", same.id)
     : await supabase
         .from("deck_cards")
-        .insert({ deck_id: deckId, card_name: card.name, quantity, is_commander: false, is_proxy: false });
+        .insert({ deck_id: deckId, card_name: card.name, quantity, is_commander: false, is_proxy: asProxy });
   if (error) return { error: error.message };
   revalidateDeck(deckId);
   return { name: card.name };
