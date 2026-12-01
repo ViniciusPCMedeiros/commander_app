@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardDescription } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
+import { isRoot } from "@/lib/roles";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { loadProxyCards } from "@/lib/proxies";
 import type { CollectionStatus } from "@/lib/types";
@@ -18,7 +19,9 @@ export default async function CollectionPage(props: PageProps<"/collection">) {
   const { user, tab } = await props.searchParams;
   const { supabase, profile } = await requireUser();
   const userId = typeof user === "string" && user ? user : profile.id;
-  const editable = userId === profile.id;
+  const own = userId === profile.id;
+  // O root também gerencia a coleção dos jogadores
+  const editable = own || isRoot(profile.role);
 
   const [cards, { data: players }, proxies] = await Promise.all([
     fetchAll<CollectionStatus>((from, to) =>
@@ -42,12 +45,12 @@ export default async function CollectionPage(props: PageProps<"/collection">) {
       <PageHeader
         banner="colecao"
         eyebrow="Tesouro"
-        title={editable ? "Coleção" : `Coleção de ${ownerName}`}
+        title={own ? "Coleção" : `Coleção de ${ownerName}`}
         description="Cópias físicas vs. uso nos decks ativos, e os proxies que indicam as cartas que faltam."
         actions={
           <>
             <PlayerPicker players={players ?? []} value={userId} />
-            {editable && <ImportDialog />}
+            {editable && <ImportDialog userId={own ? undefined : userId} ownerName={ownerName} />}
           </>
         }
       />
