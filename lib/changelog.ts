@@ -80,8 +80,19 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "1.3.1",
+    date: "2026-12-01T08:11:00-03:00",
+    title: "Coleção gerenciada pelo root",
+    changes: [
+      {
+        kind: "melhoria",
+        text: "O root agora pode adicionar cartas à coleção de qualquer jogador (Importar em lote, escolhendo a pessoa em \"Ver coleção de\"), além de ajustar quantidades, marcar troca e remover cartas.",
+      },
+    ],
+  },
+  {
     version: "1.3.0",
-    date: "2026-11-25T14:30:00-03:00",
+    date: "2026-11-30T12:13:00-03:00",
     title: "Rivalidades e conquistas",
     changes: [
       {
