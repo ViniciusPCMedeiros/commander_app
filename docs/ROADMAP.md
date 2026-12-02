@@ -1,50 +1,90 @@
 # Roadmap e pendências do Mesão
 
-Lista viva de correções e melhorias entre versões. Marque `[x]` quando resolver e
-mova para a versão em que saiu. Toda mudança visível também entra em
-`lib/changelog.ts` (com a versão do `package.json` em sincronia).
+Lista viva de correções e melhorias entre versões. Marque `[x]` quando resolver; quando
+a versão for ao ar, resuma o que saiu em "Já no ar" e apague a lista dela. Toda mudança
+visível também entra em `lib/changelog.ts` (com a versão do `package.json` em sincronia).
 
-Branches: `main` (v1.3.0) → `v1.4.0` (Temporadas) → `v1.5.0` (Contratos e Rei da Mesa).
-Correções feitas numa branch anterior precisam ser levadas (merge) para as seguintes.
+Branches: `main` (v1.3.2, em produção) → `v1.4.0` (Temporadas) → `v1.4.1` (Nível) →
+`v1.5.0` (Contratos e Rei da Mesa). Correções feitas numa branch anterior precisam ser
+levadas (merge) para as seguintes.
 
 ---
 
-## v1.3.0 — Rivalidades e Conquistas (`main`)
+## Já no ar
 
-Deploy previsto: segunda, 30/11/2026.
+- **v1.3.0 — Rivalidades e Conquistas** (30/11/2026)
+- **v1.3.1** (30/11/2026): o root adiciona cartas na coleção de qualquer jogador.
+- **v1.3.2 — Decks e pontuação nova** (01/12/2026):
+  - Página do deck reorganizada, prévia da carta que acompanha a rolagem e proxies em lote.
+  - Painel com o ranking por pontos (top 10) e Partidas paginadas.
+  - Pontuação nova, recalculada sobre todo o histórico:
+    - +0,5 de participação para todos;
+    - vitória +4 (mesa de até 4) ou +5 (5+);
+    - quem vence não soma os pontos dos abates daquela partida;
+    - Dano de Comandante 1,5;
+    - morrer por efeito próprio −1 (com o motivo novo "Efeito de carta própria");
+    - "Outro" saiu dos motivos de eliminação.
 
-- [ ] Ajustar a data da v1.3.0 em `lib/changelog.ts` para o momento real do deploy
-- [ ] Backup do banco e dos arquivos do servidor antes de subir
-- [ ] Publicar e reiniciar o serviço
-- [ ] Enviar `main` para o GitHub
+### Pendências da pontuação e da v1.3.x
+
+- [ ] Levar a v1.3.2 para a `v1.4.1` e a `v1.5.0`. A pontuação nova precisa valer também
+  no ranking por temporada (`loadRanking` e `seasonScoreboard`); sem isso, o deploy
+  da 1.4.x volta à regra antiga. A v1.3.1 já está na `v1.4.1`, mas falta na `v1.5.0`.
+- [ ] Admins (além do root) também podem mexer na coleção dos outros?
+- [ ] Tirar "Outro" também das condições de vitória (`WIN_CONDITIONS`)?
+- [ ] Quem lidera com muita folga (ex.: 4 vitórias em 5 partidas): em vez de baixar o
+  valor da vitória, dar pontos a quem derruba o líder. É o Regicídio da v1.5.0;
+  avaliar antecipar.
+- 2º lugar +1: ficou de fora, porque o app não guarda a ordem em que as pessoas foram
+  eliminadas.
 
 ## v1.4.0 — Temporadas (`v1.4.0`)
 
-Deploy previsto: fim da semana seguinte à v1.3.0. Produção começa **sem nenhuma
-temporada**; o root cria o tema "Festas" e lança pelo Admin.
+Produção começa **sem nenhuma temporada**; o root cria o tema "Festas" e lança pelo
+Admin.
 
-- [ ] Merge na `main`, ajustar a data no changelog e publicar
-- [ ] Enviar a branch para o GitHub
+- [x] Enviar a branch para o GitHub
+- [ ] Merge na `main` (já com a v1.3.2), ajustar a data no changelog e publicar
 - Decisões em aberto:
   - [ ] Frequentador da temporada: baixar de 8 para 6 semanas (a cada 13)?
   - [ ] Lenda da temporada: continua exigindo também Hat-trick e Massacre?
 
-## v1.4.1 — Nível de jogo (depois do deploy da v1.4.0)
+## v1.4.1 — Nível de jogo (`v1.4.1`)
 
 Sai antes da Liga para acumular histórico: quando a v2.0.0 começar (mar/2027), quem já
-joga no Mesão terá meses de nível calculado. Branch nova a partir da `v1.4.0`; depois
-levar para a `v1.5.0`.
+joga no Mesão terá meses de nível calculado.
 
-- [ ] Rating multiplayer (proposta: OpenSkill, estilo TrueSkill, biblioteca aberta em
-      JS): habilidade + incerteza; quem tem poucas partidas fica "em calibração" e se
-      ajusta rápido
-- [ ] Calculado com todas as partidas aprovadas (retroativo), sem o root
-- [ ] Recalcula quando uma partida é aprovada, recusada ou excluída
+### Feito
+
+- [x] Nível por XP, que nunca cai e vale todo o histórico:
+  - o XP vem de partidas, vitórias, abates, conquistas, temporadas e decks diferentes
+    jogados em partidas aprovadas;
+  - a coleção fica de fora.
+- [x] Faixas com nomes temáticos: Neófito, Conjurador, Arcano, Arquimago e Planinauta,
+  cada uma com 3 divisões (Iniciante, Adepto e Mestre).
+- [x] Símbolo da faixa ao lado do nome em todo o app, card Nível no perfil e página
+  Níveis (pelo Ranking).
+- [x] Habilidade escondida (só o root vê), para a Liga:
+  - Elo multiplayer que conta os abates;
+  - retroativo e sem o root;
+  - "em calibração" nas primeiras 15 partidas.
+  (A proposta OpenSkill foi trocada pelo Elo.)
+- [x] Subidas de faixa no Histórico, na linha do tempo do perfil e na Gazeta; quem chega
+  a Planinauta ganha destaque ("a centelha se acendeu").
+- [x] Ranking e Painel por temporada; o nível e a carreira não zeram.
+- [x] Admin → Temporadas: Relançar uma temporada encerrada com o mesmo tema.
+- [x] Nível e Elo calculados uma vez e gravados em tabela (`user_levels`, `user_skill`),
+  na sincronização das conquistas.
+
+### Falta
+
+- [ ] Commitar a sincronização gravada em tabela (`lib/level-sync.ts`, migration
+  `20261126120000_levels.sql`, `app/api/levels`), que ainda não está commitada na branch
+- [ ] Receber a v1.3.2 (ver "Pendências da pontuação") e conferir o ranking da temporada
+- [ ] Ajustar a data provisória (07/12/2026) no changelog no dia do deploy
+- [ ] Levar para a `v1.5.0`
 - A definir:
-  - [ ] Onde aparece: perfil, ranking, card da partida? Ou só por dentro (para a Liga)?
-  - [ ] Número ou faixas com nomes neutros (ex.: Bronze, Prata, Ouro, Diamante)
-  - [ ] Abate conta para o nível, ou só quem venceu?
-  - [ ] Inatividade: a incerteza volta a subir para quem ficou meses sem jogar?
+  - [ ] Inatividade: a incerteza do Elo volta a subir para quem ficou meses sem jogar?
 
 ## v1.5.0 — Contratos semanais e Rei da Mesa (`v1.5.0`)
 
