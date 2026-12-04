@@ -16,6 +16,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.3.3",
+    date: "2026-12-04T16:46:00-03:00",
+    title: "Vitória vale pelo tamanho da mesa",
+    changes: [
+      {
+        kind: "melhoria",
+        text: "Pontuação da vitória agora acompanha o tamanho da mesa: +1 ponto por jogador (2 jogadores = +2, 4 = +4, 6 = +6), até no máximo +8 em mesas de 8 ou mais. Substitui o antigo +4 (mesa de até 4) / +5 (mesão). Participação, abates e penalidades continuam iguais, e o ranking foi recalculado para todo o histórico; vitórias, abates, mortes e partidas não mudam.",
+      },
+    ],
+  },
+  {
     version: "1.3.2",
     date: "2026-12-01T10:27:00-03:00",
     title: "Decks e pontuação nova",

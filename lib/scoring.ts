@@ -1,23 +1,21 @@
 import { ELIMINATION_REASONS, eliminationKind } from "@/lib/elimination";
 
 /**
- * Pontuação do ranking: participação (todos da mesa) + vitória (vale mais em mesa
- * grande) + abates de quem NÃO venceu (valor pelo tipo de eliminação, em
+ * Pontuação do ranking: participação (todos da mesa) + vitória (1 ponto por
+ * jogador na mesa, até WIN_POINTS_CAP) + abates de quem NÃO venceu (valor pelo tipo de eliminação, em
  * ELIMINATION_REASONS). O vencedor não soma pontos por abate, para evitar bola de
  * neve, mas os abates dele continuam contando nas estatísticas. Morrer por efeito
  * próprio tira 1 ponto. Tudo é recalculado a partir do histórico.
  */
 export const PARTICIPATION_POINTS = 0.5;
-/** A partir de quantos jogadores a mesa vale a vitória maior. */
-export const BIG_TABLE = 5;
-export const WIN_POINTS = 4;
-export const BIG_TABLE_WIN_POINTS = 5;
+/** Teto dos pontos da vitória (mesas de 8 ou mais jogadores). */
+export const WIN_POINTS_CAP = 8;
 
-/** Pontos da vitória conforme o tamanho da mesa. */
-export const winPoints = (tableSize: number) => (tableSize >= BIG_TABLE ? BIG_TABLE_WIN_POINTS : WIN_POINTS);
+/** Pontos da vitória conforme o tamanho da mesa: 1 por jogador, no máximo WIN_POINTS_CAP. */
+export const winPoints = (tableSize: number) => Math.min(tableSize, WIN_POINTS_CAP);
 
 /** Resumo da regra em texto corrido (prompts da IA). */
-export const SCORING_SUMMARY = `participação +${PARTICIPATION_POINTS} para todos da mesa; vitória +${WIN_POINTS} (mesa de até ${BIG_TABLE - 1}) ou +${BIG_TABLE_WIN_POINTS} (${BIG_TABLE}+ jogadores); abate de 0 a +2 conforme o tipo, só para quem não venceu (combo conta como abate, mas não pontua); morrer por efeito próprio −1`;
+export const SCORING_SUMMARY = `participação +${PARTICIPATION_POINTS} para todos da mesa; vitória +1 por jogador na mesa, no máximo +${WIN_POINTS_CAP} (mesa de 4 = +4, de 6 = +6); abate de 0 a +2 conforme o tipo, só para quem não venceu (combo conta como abate, mas não pontua); morrer por efeito próprio −1`;
 
 const reason = (value: string | null | undefined) => ELIMINATION_REASONS.find((r) => r.value === value);
 
@@ -78,10 +76,9 @@ export function scoreMatch(participants: ScoredParticipant[]): Map<string, Match
 }
 
 /** Linhas da explicação "Como funciona a pontuação". */
-export const SCORING_RULES: { label: string; points: number; who: string }[] = [
+export const SCORING_RULES: { label: string; points: number; who: string; text?: string }[] = [
   { label: "Participação", points: PARTICIPATION_POINTS, who: "todos da mesa" },
-  { label: `Vitória em mesa de até ${BIG_TABLE - 1}`, points: WIN_POINTS, who: "vencedor" },
-  { label: `Vitória em mesão (${BIG_TABLE}+)`, points: BIG_TABLE_WIN_POINTS, who: "vencedor" },
+  { label: "Vitória", points: 1, who: "vencedor", text: `+1 por jogador na mesa (máx. +${WIN_POINTS_CAP})` },
   ...ELIMINATION_REASONS.filter((r) => r.kind === "opponent")
     .sort((a, b) => b.points - a.points)
     .map((r) => ({

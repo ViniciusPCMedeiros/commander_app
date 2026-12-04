@@ -180,7 +180,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                   r.points > 0 ? "font-semibold text-emerald-400" : r.points < 0 ? "font-semibold text-rose-400" : "text-muted-foreground",
                 )}
               >
-                {r.points > 0 ? `+${formatPoints(r.points)}` : r.points < 0 ? formatPoints(r.points) : "0 (conta como abate)"}
+                {r.text ?? (r.points > 0 ? `+${formatPoints(r.points)}` : r.points < 0 ? formatPoints(r.points) : "0 (conta como abate)")}
               </span>
             </div>
           ))}
