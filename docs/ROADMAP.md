@@ -4,9 +4,9 @@ Lista viva de correções e melhorias entre versões. Marque `[x]` quando resolv
 a versão for ao ar, resuma o que saiu em "Já no ar" e apague a lista dela. Toda mudança
 visível também entra em `lib/changelog.ts` (com a versão do `package.json` em sincronia).
 
-Branches: `main` (v1.3.2, em produção) → `v1.4.0` (Temporadas) → `v1.4.1` (Nível) →
-`v1.5.0` (Contratos e Rei da Mesa). Correções feitas numa branch anterior precisam ser
-levadas (merge) para as seguintes.
+Branches: `main` (v1.4.2, em produção; igual à `v1.4.1`) → `v1.5.0` (Contratos e Rei da
+Mesa, já com tudo da `main`). Correções feitas na `main` precisam ser levadas (merge) para
+a `v1.5.0`.
 
 ---
 
@@ -17,74 +17,33 @@ levadas (merge) para as seguintes.
 - **v1.3.2 — Decks e pontuação nova** (01/12/2026):
   - Página do deck reorganizada, prévia da carta que acompanha a rolagem e proxies em lote.
   - Painel com o ranking por pontos (top 10) e Partidas paginadas.
-  - Pontuação nova, recalculada sobre todo o histórico:
-    - +0,5 de participação para todos;
-    - vitória +4 (mesa de até 4) ou +5 (5+);
-    - quem vence não soma os pontos dos abates daquela partida;
-    - Dano de Comandante 1,5;
-    - morrer por efeito próprio −1 (com o motivo novo "Efeito de carta própria");
-    - "Outro" saiu dos motivos de eliminação.
+  - Pontuação nova, recalculada sobre todo o histórico: +0,5 de participação para
+    todos; quem vence não soma os pontos dos abates daquela partida; Dano de Comandante
+    1,5; morrer por efeito próprio −1 (motivo novo "Efeito de carta própria"); "Outro"
+    saiu dos motivos de eliminação.
+- **v1.3.3** (04/12/2026): vitória vale +1 por jogador na mesa, no máximo +8 (antes +4/+5).
+- **v1.4.0 — Temporadas** e **v1.4.1 — Nível** (07/12/2026, juntas): temporadas, títulos
+  e Gazeta de encerramento; Nível (XP, faixas e divisões), Elo oculto, ranking e painel
+  por temporada, Relançar temporada; nível e Elo gravados em tabela; subidas de faixa no
+  Histórico, perfil e Gazeta. Produção começou sem nenhuma temporada.
+- **v1.4.2** (07/12/2026), calibrada com o ritmo real (5 jogadores, 4–6 partidas/semana):
+  Mesa limpa só em mesa de 5+; Massacre incomum; Saco de pancadas 4 seguidas;
+  Maratonista 4 no mesmo dia; faixas Arcano 750/1330/1920, Arquimago 2500/3330/4170,
+  Planinauta 5000/6500/8000.
+  - Atenção: mudança de regra de XP não muda a assinatura da sincronização; para
+    recalcular na hora, apagar a linha de `level_sync_state` no banco de produção.
 
-### Pendências da pontuação e da v1.3.x
+### Pendências da v1.3.x e v1.4.x
 
-- [ ] Levar a v1.3.2 para a `v1.4.1` e a `v1.5.0`. A pontuação nova precisa valer também
-  no ranking por temporada (`loadRanking` e `seasonScoreboard`); sem isso, o deploy
-  da 1.4.x volta à regra antiga. A v1.3.1 já está na `v1.4.1`, mas falta na `v1.5.0`.
 - [ ] Admins (além do root) também podem mexer na coleção dos outros?
 - [ ] Tirar "Outro" também das condições de vitória (`WIN_CONDITIONS`)?
-- [ ] Quem lidera com muita folga (ex.: 4 vitórias em 5 partidas): em vez de baixar o
-  valor da vitória, dar pontos a quem derruba o líder. É o Regicídio da v1.5.0;
-  avaliar antecipar.
 - 2º lugar +1: ficou de fora, porque o app não guarda a ordem em que as pessoas foram
   eliminadas.
-
-## v1.4.0 — Temporadas (`v1.4.0`)
-
-Produção começa **sem nenhuma temporada**; o root cria o tema "Festas" e lança pelo
-Admin.
-
-- [x] Enviar a branch para o GitHub
-- [ ] Merge na `main` (já com a v1.3.2), ajustar a data no changelog e publicar
-- Decisões em aberto:
-  - [ ] Frequentador da temporada: baixar de 8 para 6 semanas (a cada 13)?
-  - [ ] Lenda da temporada: continua exigindo também Hat-trick e Massacre?
-
-## v1.4.1 — Nível de jogo (`v1.4.1`)
-
-Sai antes da Liga para acumular histórico: quando a v2.0.0 começar (mar/2027), quem já
-joga no Mesão terá meses de nível calculado.
-
-### Feito
-
-- [x] Nível por XP, que nunca cai e vale todo o histórico:
-  - o XP vem de partidas, vitórias, abates, conquistas, temporadas e decks diferentes
-    jogados em partidas aprovadas;
-  - a coleção fica de fora.
-- [x] Faixas com nomes temáticos: Neófito, Conjurador, Arcano, Arquimago e Planinauta,
-  cada uma com 3 divisões (Iniciante, Adepto e Mestre).
-- [x] Símbolo da faixa ao lado do nome em todo o app, card Nível no perfil e página
-  Níveis (pelo Ranking).
-- [x] Habilidade escondida (só o root vê), para a Liga:
-  - Elo multiplayer que conta os abates;
-  - retroativo e sem o root;
-  - "em calibração" nas primeiras 15 partidas.
-  (A proposta OpenSkill foi trocada pelo Elo.)
-- [x] Subidas de faixa no Histórico, na linha do tempo do perfil e na Gazeta; quem chega
-  a Planinauta ganha destaque ("a centelha se acendeu").
-- [x] Ranking e Painel por temporada; o nível e a carreira não zeram.
-- [x] Admin → Temporadas: Relançar uma temporada encerrada com o mesmo tema.
-- [x] Nível e Elo calculados uma vez e gravados em tabela (`user_levels`, `user_skill`),
-  na sincronização das conquistas.
-
-### Falta
-
-- [ ] Commitar a sincronização gravada em tabela (`lib/level-sync.ts`, migration
-  `20261126120000_levels.sql`, `app/api/levels`), que ainda não está commitada na branch
-- [ ] Receber a v1.3.2 (ver "Pendências da pontuação") e conferir o ranking da temporada
-- [ ] Ajustar a data provisória (07/12/2026) no changelog no dia do deploy
-- [ ] Levar para a `v1.5.0`
-- A definir:
-  - [ ] Inatividade: a incerteza do Elo volta a subir para quem ficou meses sem jogar?
+- [ ] Frequentador da temporada: baixar de 8 para 6 semanas (a cada 13)? Com o ritmo
+  real (todos jogam toda semana), talvez nem precise.
+- [ ] Lenda da temporada: continua exigindo também Hat-trick e Massacre?
+- [ ] Elo: a incerteza volta a subir para quem ficou meses sem jogar?
+- [ ] Rever conquistas e faixas depois da temporada de Festas, com mais dados.
 
 ## v1.5.0 — Contratos semanais e Rei da Mesa (`v1.5.0`)
 
@@ -167,6 +126,13 @@ root invisível) está correto; typecheck e lint passam.
   reaproveitar o placar já carregado e cachear temporadas encerradas.
 
 ### Antes de fechar a v1.5.0
+
+- [x] Receber a v1.3.3, v1.4.0, v1.4.1 e v1.4.2 (merge em 07/12/2026). O ranking da
+  temporada e o painel somam Regicídio e contratos (`loadSeasonBoard` → `loadRanking`).
+- [x] Contratos dão XP de nível: +20 por ponto do contrato (comum 20, raro 40, mítico 60),
+  fonte "Contratos" no card Nível.
+- [ ] No deploy: a migration de contratos (`20261127000000_contracts.sql`) roda depois da
+  de níveis; produção não tem temporada de teste.
 
 - [ ] Apagar do banco local a temporada de teste e os dados de contratos
 - [ ] Ajustar a data provisória (11/12/2026) no changelog no dia do deploy
