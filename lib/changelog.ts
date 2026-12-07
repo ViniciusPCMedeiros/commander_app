@@ -17,8 +17,7 @@ export interface Release {
 export const CHANGELOG: Release[] = [
   {
     version: "1.4.1",
-    // Data provisória: acertar no dia do deploy
-    date: "2026-12-07T20:00:00-03:00",
+    date: "2026-12-07T10:16:00-03:00",
     title: "Nível",
     changes: [
       {
@@ -57,7 +56,7 @@ export const CHANGELOG: Release[] = [
   },
   {
     version: "1.4.0",
-    date: "2026-12-04T20:00:00-03:00",
+    date: "2026-12-07T10:15:00-03:00",
     title: "Temporadas",
     changes: [
       {
