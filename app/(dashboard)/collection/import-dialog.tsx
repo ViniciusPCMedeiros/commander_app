@@ -16,7 +16,8 @@ import {
 import { CardListTextarea } from "@/components/card-list-textarea";
 import { importCollection } from "@/lib/actions/collection";
 
-export function ImportDialog() {
+/** userId/ownerName: importar para a coleção de outro jogador (só o root). */
+export function ImportDialog({ userId, ownerName }: { userId?: string; ownerName?: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [pending, startTransition] = useTransition();
@@ -30,9 +31,10 @@ export function ImportDialog() {
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Importar cartas</DialogTitle>
+          <DialogTitle>{userId ? `Importar cartas para ${ownerName}` : "Importar cartas"}</DialogTitle>
           <DialogDescription>
-            Uma carta por linha (&quot;2 Sol Ring&quot;). As quantidades são somadas ao que você já tem. Dados e imagens
+            Uma carta por linha (&quot;2 Sol Ring&quot;). As quantidades são somadas ao que{" "}
+            {userId ? `${ownerName} já tem` : "você já tem"}. Dados e imagens
             vêm da Scryfall (busca em lote, até 75 por requisição).
           </DialogDescription>
         </DialogHeader>
@@ -49,7 +51,7 @@ export function ImportDialog() {
             disabled={pending || !text.trim()}
             onClick={() =>
               startTransition(async () => {
-                const res = await importCollection(text);
+                const res = await importCollection(text, userId);
                 if (res.error) {
                   toast.error(res.error);
                   return;

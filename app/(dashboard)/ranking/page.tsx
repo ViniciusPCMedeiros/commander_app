@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Award, Crosshair, Flame, Info, Trophy } from "lucide-react";
+import { Award, Crosshair, Flame, Info, TrendingUp, Trophy } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,12 +11,13 @@ import { RankMovement, RankPosition } from "@/components/rank-badges";
 import { KingBadge } from "@/components/king-badge";
 import { identitiesByPlayer } from "@/lib/color-profile";
 import { fetchAll } from "@/lib/supabase/fetch-all";
+import { PlayerLevel } from "@/components/player-level";
 import { PlayerTitle } from "@/components/player-title";
 import { requireUser } from "@/lib/auth";
-import { REGICIDE_POINTS, seasonLabel, seasonStatus } from "@/lib/seasons";
+import { rankingSeason, REGICIDE_POINTS, seasonLabel, seasonStatus } from "@/lib/seasons";
 import { CONTRACT_REWARD } from "@/lib/contracts";
 import { currentKing, loadSeasonBoard, loadSeasons } from "@/lib/seasons-data";
-import { formatDate, formatDay, formatPct, initials } from "@/lib/format";
+import { formatDate, formatDay, formatPct, formatPoints, initials } from "@/lib/format";
 import {
   loadRanking,
   MIN_GAMES_FOR_WINRATE,
@@ -86,9 +87,13 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "players";
 
   const { supabase } = await requireUser();
-  // ?season=N: ranking só com as partidas daquela temporada
+  // ?season=N: ranking só com as partidas daquela temporada. Sem filtro na URL, abre na
+  // temporada (a pontuação recomeça a cada uma); "Desde sempre" continua nos filtros.
   const seasons = await loadSeasons(supabase);
-  const season = seasons.find((x) => x.number === Number(sp.season)) ?? null;
+  const season =
+    sp.season === undefined && sp.period === undefined
+      ? rankingSeason(seasons)
+      : (seasons.find((x) => x.number === Number(sp.season)) ?? null);
   // Rei da Mesa (líder da temporada em andamento) e, na temporada, os pontos extras
   const [reign, identities] = await Promise.all([
     currentKing(supabase, seasons),
@@ -108,7 +113,6 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
     season ? { start: new Date(season.starts_at), end: new Date(season.ends_at) } : undefined,
     board?.bonuses,
   );
-
   const players = sortRows(data.players, sort);
   const decks = sortRows(data.decks, sort);
   const commanders = sortRows(data.commanders, sort);
@@ -139,7 +143,9 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
           title="Ranking"
           description={`${data.matches} partida(s) aprovada(s) · ${
             season
-              ? `temporada ${seasonLabel(season)} (${formatDate(season.starts_at)} a ${formatDate(season.ends_at)})`
+              ? `temporada ${seasonLabel(season)} (${formatDate(season.starts_at)} a ${formatDate(season.ends_at)})${
+                  { active: "", upcoming: "", ended: " · encerrando", closed: " · resultado final" }[seasonStatus(season)]
+                }`
               : PERIOD_LABEL[period].toLowerCase()
           }`}
           actions={
@@ -147,6 +153,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
               {[
                 { href: "/rivalries", label: "Rivalidades", icon: Crosshair },
                 { href: "/achievements", label: "Conquistas", icon: Award },
+                { href: "/levels", label: "Níveis", icon: TrendingUp },
               ].map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
@@ -226,7 +233,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                   r.points > 0 ? "font-semibold text-emerald-400" : r.points < 0 ? "font-semibold text-rose-400" : "text-muted-foreground",
                 )}
               >
-                {r.points > 0 ? `+${r.points}` : r.points < 0 ? r.points : "0 (conta como abate)"}
+                {r.text ?? (r.points > 0 ? `+${formatPoints(r.points)}` : r.points < 0 ? formatPoints(r.points) : "0 (conta como abate)")}
               </span>
             </div>
           ))}
@@ -253,7 +260,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
         <p className="pt-2 pb-1 text-xs text-muted-foreground">
           {season &&
             "Só na temporada: o Rei da Mesa é o mais bem colocado da mesa (com 3+ partidas na temporada); contratos valem só na semana em que saíram. "}
-          ⚔ abates · ☠ mortes (partidas em que foi eliminado). Abate é de quem foi marcado em “eliminado por”. Conceder ou “Outro” não tira pontos. Empate em pontos: mais
+          ⚔ abates · ☠ mortes (partidas em que foi eliminado). Abate é de quem foi marcado em “eliminado por”; quem venceu a partida não soma pontos pelos abates dela, mas eles continuam contando. Conceder não tira pontos. Empate em pontos: mais
           vitórias, depois mais abates.
         </p>
       </details>
@@ -287,8 +294,9 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                       {p.avatar_url && <AvatarImage src={p.avatar_url} alt="" />}
                       <AvatarFallback>{initials(p.name)}</AvatarFallback>
                     </Avatar>
-                    <div className="flex max-w-full items-center gap-1.5 font-semibold">
-                      <span className="truncate">{p.name}</span>
+                    <div className="flex max-w-full items-center gap-1.5">
+                      <span className="truncate font-semibold">{p.name}</span>
+                      <PlayerLevel id={p.id} />
                       {identities.get(p.id) && (
                         <span title={`Identidade: ${identities.get(p.id)!.name}`} className="shrink-0">
                           <ColorPips colors={identities.get(p.id)!.colors} className="text-xs" />
@@ -298,7 +306,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                     </div>
                     <PlayerTitle title={p.title} className="max-w-full" />
                     <div className="text-xs text-muted-foreground tabular-nums">
-                      {sort === "points" && <span className="font-semibold text-foreground">{p.points} pts · </span>}
+                      {sort === "points" && <span className="font-semibold text-foreground">{formatPoints(p.points)} pts · </span>}
                       {p.wins}V / {p.games}J · {formatPct(p.winrate)}
                     </div>
                   </Card>
@@ -404,7 +412,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                           <WinRate value={d.winrate} games={d.games} sort={sort} />
                         </TableCell>
                         <TableCell className={cn("text-right tabular-nums", sort === "points" && "font-semibold")}>
-                          {d.points}
+                          {formatPoints(d.points)}
                         </TableCell>
                         <TableCell className="hidden text-right tabular-nums md:table-cell">{d.kills}</TableCell>
                         <TableCell className="hidden text-right tabular-nums sm:table-cell">{d.pilots}</TableCell>
@@ -455,7 +463,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                           <WinRate value={c.winrate} games={c.games} sort={sort} />
                         </TableCell>
                         <TableCell className={cn("text-right tabular-nums", sort === "points" && "font-semibold")}>
-                          {c.points}
+                          {formatPoints(c.points)}
                         </TableCell>
                         <TableCell className="hidden text-right tabular-nums md:table-cell">{c.kills}</TableCell>
                         <TableCell className="hidden text-right tabular-nums sm:table-cell">{c.decks}</TableCell>

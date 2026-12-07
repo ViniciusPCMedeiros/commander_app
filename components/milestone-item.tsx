@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { PlayerLevel } from "@/components/player-level";
 import { Award, CalendarRange, Flag, Repeat, Sparkles, Swords, Trophy, UserPlus } from "lucide-react";
+import { TIERS } from "@/lib/level-tiers";
 import { themeColor } from "@/lib/seasons";
 import { AchievementChip, AchievementIcon } from "@/components/achievement-badge";
 import { ACHIEVEMENT_BY_ID } from "@/lib/achievements";
@@ -15,15 +17,26 @@ const STYLE: Record<MilestoneKind, { icon: typeof UserPlus; className: string }>
   release: { icon: Sparkles, className: "bg-primary/15 text-primary ring-primary/40" },
   achievement: { icon: Award, className: "" },
   season: { icon: CalendarRange, className: "" },
+  level: { icon: Sparkles, className: "" },
+};
+
+/** Frase de cada subida de faixa (índice em TIERS; a faixa inicial não tem). */
+const PROMOTION_TEXT: Record<number, string> = {
+  1: "conjurou a primeira magia: agora é Conjurador",
+  2: "desvendou os segredos arcanos: agora é Arcano",
+  3: "entrou para o círculo dos Arquimagos",
 };
 
 /** Um marco na linha do tempo. `showName=false` no perfil, onde o jogador já é conhecido. */
 export function MilestoneItem({ event, showName = true }: { event: MilestoneEvent; showName?: boolean }) {
   const { icon: Icon, className } = STYLE[event.wonFirst ? "first_win" : event.kind];
   const who = showName ? (
-    <Link href={`/players/${event.userId}`} className="font-semibold hover:underline">
-      {event.name}
-    </Link>
+    <>
+      <Link href={`/players/${event.userId}`} className="font-semibold hover:underline">
+        {event.name}
+      </Link>{" "}
+      <PlayerLevel id={event.userId} className="align-middle" />
+    </>
   ) : null;
   const deck = event.commander && (
     <>
@@ -40,6 +53,9 @@ export function MilestoneItem({ event, showName = true }: { event: MilestoneEven
   );
 
   const achievement = event.achievementId ? ACHIEVEMENT_BY_ID.get(event.achievementId) : undefined;
+  const tier = event.kind === "level" && event.tier !== undefined ? TIERS[event.tier] : undefined;
+  // Planinauta (topo): destaque próprio
+  const spark = event.kind === "level" && event.tier === TIERS.length - 1;
   const season = event.season;
   const seasonColor = season ? themeColor(season.color) : null;
   const names = (list: { id: string; name: string }[]) =>
@@ -48,7 +64,8 @@ export function MilestoneItem({ event, showName = true }: { event: MilestoneEven
         {i > 0 && ", "}
         <Link href={`/players/${p.id}`} className="font-semibold hover:underline">
           {p.name}
-        </Link>
+        </Link>{" "}
+        <PlayerLevel id={p.id} className="align-middle" />
       </span>
     ));
 
@@ -67,6 +84,16 @@ export function MilestoneItem({ event, showName = true }: { event: MilestoneEven
         </span>
       ) : achievement ? (
         <AchievementIcon achievement={achievement} className="relative z-10 size-8 ring-1" />
+      ) : tier ? (
+        <span
+          className={cn(
+            "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted ring-1 ring-current/30",
+            tier.color,
+            spark && "bg-orange-500/15 shadow-[0_0_14px] shadow-orange-500/50 ring-orange-400/60",
+          )}
+        >
+          <tier.icon className="size-4" />
+        </span>
       ) : (
         <span
           className={cn(
@@ -77,7 +104,12 @@ export function MilestoneItem({ event, showName = true }: { event: MilestoneEven
           <Icon className="size-4" />
         </span>
       )}
-      <div className="min-w-0 flex-1 pt-1 text-sm">
+      <div
+        className={cn(
+          "min-w-0 flex-1 pt-1 text-sm",
+          spark && "-mt-1 rounded-lg bg-orange-500/10 px-3 py-2 ring-1 ring-orange-500/30",
+        )}
+      >
         <p>
           {event.release && (
             <>
@@ -112,6 +144,20 @@ export function MilestoneItem({ event, showName = true }: { event: MilestoneEven
               {who && " liberou"} a conquista <AchievementChip achievement={achievement} />
             </>
           )}
+          {tier &&
+            (spark ? (
+              <span className="text-orange-200">
+                <span className="font-display font-bold text-orange-300">
+                  ✦ A centelha {who ? <>de {who}</> : null} se acendeu!
+                </span>{" "}
+                Agora é <span className={cn("font-semibold", tier.color)}>Planinauta</span> e caminha entre os planos.
+              </span>
+            ) : (
+              <>
+                {who ?? PROMOTION_TEXT[event.tier!].replace(/^./, (c) => c.toUpperCase())}
+                {who && ` ${PROMOTION_TEXT[event.tier!]}`}.
+              </>
+            ))}
           {event.kind === "joined" && (
             <>
               {who ?? "Entrou"}

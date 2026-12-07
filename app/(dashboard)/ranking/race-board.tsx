@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { ColorPips } from "@/components/color-pips";
 import { KingBadge } from "@/components/king-badge";
 import { PlayerTitle } from "@/components/player-title";
+import { PlayerLevel } from "@/components/player-level";
 import { RankMovement, RankPosition } from "@/components/rank-badges";
 import type { DisplayTitle } from "@/lib/seasons";
-import { formatPct, initials } from "@/lib/format";
+import { formatPct, formatPoints, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface RaceRow {
@@ -131,6 +132,7 @@ export function RaceBoard({ rows, metric }: { rows: RaceRow[]; metric: "points" 
                     <Link href={`/players/${r.id}`} className="truncate text-base font-semibold hover:underline">
                       {r.name}
                     </Link>
+                    <PlayerLevel id={r.id} className="self-center" />
                     {r.identity && (
                       <span title={`Identidade: ${r.identity.name}`} className="hidden shrink-0 self-center sm:inline">
                         <ColorPips colors={r.identity.colors} className="text-xs" />
@@ -185,7 +187,7 @@ export function RaceBoard({ rows, metric }: { rows: RaceRow[]; metric: "points" 
                 </div>
                 <div className="w-16 shrink-0 text-center sm:ml-2 sm:w-20 sm:border-l sm:border-border/60 sm:pl-3">
                   <div className="text-2xl leading-none font-black text-primary tabular-nums sm:text-3xl">
-                    {metric === "points" ? r.points : r.wins}
+                    {metric === "points" ? formatPoints(r.points) : r.wins}
                   </div>
                   <div className="mt-1 text-[10px] tracking-wider text-muted-foreground uppercase">
                     {metric === "points" ? "pontos" : "vitórias"}

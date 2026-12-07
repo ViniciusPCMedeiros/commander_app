@@ -11,6 +11,9 @@ import { Score } from "@/components/duel-ui";
 import { ColorProfileCard } from "@/components/color-profile-card";
 import { KingBadge } from "@/components/king-badge";
 import { PlayerTitle } from "@/components/player-title";
+import { LevelBadge } from "@/components/level-badge";
+import { LevelCard } from "@/components/level-card";
+import { getLevels, loadPromotions } from "@/lib/level-data";
 import { SeasonAchievementIcon } from "@/components/season-badge";
 import { seasonLabel, themeColor, titleFor } from "@/lib/seasons";
 import { colorProfile } from "@/lib/color-profile";
@@ -22,7 +25,7 @@ import { loadMatchChips } from "@/lib/match-chips";
 import { MatchCard } from "@/components/match-card";
 import { isAIConfigured } from "@/lib/ai";
 import { requireUser } from "@/lib/auth";
-import { commanderLabel, formatDate, formatDaysAgo, formatPct, HIDDEN_PLAYER, initials } from "@/lib/format";
+import { commanderLabel, formatDate, formatDaysAgo, formatPct, formatPoints, HIDDEN_PLAYER, initials } from "@/lib/format";
 import { MATCH_SELECT } from "@/lib/newspaper";
 import { PERMISSION_SELECT } from "@/lib/deck-permissions";
 import { MilestoneItem, MilestoneList } from "@/components/milestone-item";
@@ -31,7 +34,8 @@ import { loadProxyCards } from "@/lib/proxies";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { duelsOf, loadRivalries, preyOf, rivalOf } from "@/lib/rivalries";
 import { isRoot, ROLE_LABEL } from "@/lib/roles";
-import { isKill, killPoints, selfPenalty, WIN_POINTS } from "@/lib/scoring";
+import { loadRanking } from "@/lib/ranking";
+import { isKill, killPoints, selfPenalty } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
 import type {
   AIInsight,
@@ -67,6 +71,9 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
     achievements,
     seasons,
     seasonUnlocks,
+    { levels },
+    promotions,
+    ranking,
   ] = await Promise.all([
     supabase.from("player_stats").select("*").eq("user_id", id).single<PlayerStats>(),
     supabase
@@ -106,10 +113,10 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
     loadProxyCards(supabase, id),
     supabase.from("player_milestones").select("*").eq("user_id", id).maybeSingle<PlayerMilestones>(),
     // Quem este jogador eliminou (abates)
-    fetchAll<{ elimination_reason: string | null }>((from, to) =>
+    fetchAll<{ match_id: string; elimination_reason: string | null }>((from, to) =>
       supabase
         .from("approved_participations")
-        .select("elimination_reason")
+        .select("match_id, elimination_reason")
         .eq("eliminated_by", id)
         .eq("is_winner", false)
         .order("id")
@@ -127,9 +134,18 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
         .order("achievement_key")
         .range(from, to),
     ),
+    getLevels(),
+    loadPromotions(supabase, id),
+    // Pontos pela mesma conta do ranking (participação, vitória pelo tamanho da mesa, abates)
+    loadRanking(supabase, "all"),
   ]);
+  const level = levels.get(id);
   // Linha do tempo em ordem cronológica (entrou → primeira partida → primeira vitória)
-  const timeline = milestones ? milestoneEvents([milestones]).reverse() : [];
+  const timeline = milestones
+    ? milestoneEvents([milestones], {
+        promotions: promotions.map((p) => ({ ...p, name: milestones.player_name })),
+      }).reverse()
+    : [];
   const needed = proxies.filter((p) => p.needed_qty > 0);
 
   // Decks de outros membros liberados para este jogador (ativos)
@@ -162,16 +178,18 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
   const commanders = [...byCommander.entries()].sort((a, b) => b[1].games - a[1].games);
   const s = stats!;
 
-  // Pontuação do ranking (mesma regra de lib/scoring.ts), desde sempre
+  // Pontuação do ranking (lib/scoring.ts), desde sempre
+  const points = ranking.players.find((r) => r.id === id)?.points ?? 0;
+  // Abates por tipo; os pontos só contam nas partidas que não venceu (regra anti-bola de neve)
+  const wonMatches = new Set((participations ?? []).filter((p) => p.is_winner).map((p) => p.match_id));
   const kills = (killed ?? []).filter((k) => isKill(k.elimination_reason));
   const killsByReason = [...Map.groupBy(kills, (k) => k.elimination_reason as string)]
-    .map(([reason, list]) => ({ reason, count: list.length, points: killPoints(reason) * list.length }))
+    .map(([reason, list]) => ({
+      reason,
+      count: list.length,
+      points: killPoints(reason) * list.filter((k) => !wonMatches.has(k.match_id)).length,
+    }))
     .sort((a, b) => b.count - a.count || b.points - a.points);
-  const selfDeaths = (participations ?? []).filter((p) => selfPenalty(p.elimination_reason) < 0);
-  const points =
-    s.total_wins * WIN_POINTS +
-    killsByReason.reduce((sum, k) => sum + k.points, 0) +
-    selfDeaths.reduce((sum, p) => sum + selfPenalty(p.elimination_reason), 0);
 
   // Mortes: partidas em que foi eliminado, por tipo, e quem mais o eliminou
   const deaths = (participations ?? []).filter((p) => !p.is_winner);
@@ -256,8 +274,9 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
             </Avatar>
             <span className="flex flex-col gap-1">
               {player.name}
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {reign.king === player.id && <KingBadge className="font-sans" />}
+                {level && <LevelBadge index={level.tier.index} division={level.tier.division} className="font-sans text-sm" />}
                 <PlayerTitle title={player.display_title} className="font-sans text-sm" />
               </span>
             </span>
@@ -269,20 +288,23 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
         {[
-          { label: "Pontos", value: points },
+          { label: "Pontos", value: formatPoints(points) },
           { label: "Abates", value: kills.length },
           { label: "Mortes", value: deaths.length },
           { label: "Partidas", value: s.total_games },
           { label: "Vitórias", value: `${s.total_wins} · ${formatPct(s.overall_winrate)}` },
           { label: "Com decks próprios", value: `${s.own_deck_wins}/${s.own_deck_games}` },
           { label: "Com decks emprestados", value: `${s.borrowed_deck_wins}/${s.borrowed_deck_games}` },
-        ].map((k) => (
-          <Card key={k.label} className="gap-1 px-4 py-4">
+        ].map((k, i, all) => (
+          // O último ocupa a linha inteira no celular (7 cartões em 2 colunas deixavam um sozinho)
+          <Card key={k.label} className={cn("gap-1 px-4 py-4", i === all.length - 1 && "col-span-2 md:col-span-1")}>
             <CardDescription className="text-xs">{k.label}</CardDescription>
             <div className="text-xl font-bold tabular-nums">{k.value}</div>
           </Card>
         ))}
       </div>
+
+      {level && <LevelCard name={player.name} level={level} />}
 
       <Card>
         <CardHeader>
@@ -292,7 +314,7 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
         <CardContent>
           <MilestoneList>
             {timeline.map((e) => (
-              <MilestoneItem key={e.kind} event={e} showName={false} />
+              <MilestoneItem key={`${e.kind}-${e.tier ?? ""}`} event={e} showName={false} />
             ))}
           </MilestoneList>
           {!milestones?.first_match_id && (
@@ -345,7 +367,7 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
               <Link href="/ranking" className="underline">
                 ranking
               </Link>
-              .
+              , menos os das partidas que venceu.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -362,7 +384,7 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
                     k.points > 0 ? "font-semibold text-emerald-400" : "text-muted-foreground",
                   )}
                 >
-                  {k.points > 0 ? `+${k.points}` : "—"}
+                  {k.points > 0 ? `+${formatPoints(k.points)}` : "—"}
                 </span>
               </div>
             ))}
@@ -392,7 +414,7 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
                     d.penalty < 0 ? "font-semibold text-rose-400" : "text-muted-foreground",
                   )}
                 >
-                  {d.penalty < 0 ? d.penalty : "—"}
+                  {d.penalty < 0 ? formatPoints(d.penalty) : "—"}
                 </span>
               </div>
             ))}

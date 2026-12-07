@@ -1,9 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateAICompletion } from "@/lib/ai";
-import { commanderLabel, formatDate, HIDDEN_PLAYER } from "@/lib/format";
+import { commanderLabel, formatDate, formatPoints, HIDDEN_PLAYER } from "@/lib/format";
 import { loadRanking, sortRows } from "@/lib/ranking";
-import { scoreMatch } from "@/lib/scoring";
+import { SCORING_SUMMARY, scoreMatch } from "@/lib/scoring";
+import { loadPromotions } from "@/lib/level-data";
+import { TIERS } from "@/lib/level-tiers";
 import { REGICIDE_POINTS, SEASON_LEADER_MIN_GAMES, seasonLabel } from "@/lib/seasons";
 import { loadSeasonBoard, loadSeasons, loadSeasonUnlocks } from "@/lib/seasons-data";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -45,6 +47,8 @@ interface WeekSummary {
     highlights: { player: string; name: string; rarity: string; description: string | null }[];
     others: number;
   };
+  /** Quem subiu de faixa de nível na semana (nome da faixa nova). */
+  promotions: { player: string; tier: string }[];
   /** Temporada que estava valendo na semana (classificação até o fim da semana e conquistas da semana). */
   season: {
     label: string;
@@ -197,6 +201,14 @@ export async function buildWeekSummary(supabase: SupabaseClient, weekStart: Date
       description: a.secret ? null : a.description,
     }));
 
+  // Subidas de faixa de nível na semana
+  const promotions = (await loadPromotions(supabase))
+    .filter((p) => {
+      const at = Date.parse(p.reached_at);
+      return at >= weekStart.getTime() && at <= weekEnd.getTime() && nameOf(p.user_id);
+    })
+    .map((p) => ({ player: nameOf(p.user_id)!, tier: TIERS[p.tier].name }));
+
   // Temporada que cobre a semana
   const seasons = await loadSeasons(supabase);
   const season = seasons.find((x) => new Date(x.starts_at) <= weekEnd && new Date(x.ends_at) > weekStart);
@@ -239,6 +251,7 @@ export async function buildWeekSummary(supabase: SupabaseClient, weekStart: Date
     weekEnd,
     season: seasonInfo,
     achievements: { highlights, others: weekUnlocks.length - highlights.length },
+    promotions,
     matches,
     winsByPlayer: countBy(winners, (p) => p.pilot?.name ?? HIDDEN_PLAYER),
     gamesByPlayer: countBy(parts, (p) => p.pilot?.name ?? HIDDEN_PLAYER),
@@ -293,15 +306,15 @@ function summaryToPrompt(s: WeekSummary): string {
     `Partidas por jogador: ${s.gamesByPlayer.map(([n, c]) => `${n}: ${c}`).join(", ") || "nenhuma"}.`,
     `Eliminações causadas: ${s.killsByPlayer.map(([n, c]) => `${n}: ${c}`).join(", ") || "não registradas"}.`,
     "",
-    "PONTOS DA SEMANA (vitória +4; abate de 0 a +2 conforme o tipo — combo conta como abate, mas não pontua; morte por conta própria −1):",
+    `PONTOS DA SEMANA (${SCORING_SUMMARY}):`,
     ...s.weekScores.map(
-      (w) => `- ${w.name}: ${w.points} pts (${w.wins}V, ${w.kills} abates, ${w.deaths} mortes em ${w.games} partidas)`,
+      (w) => `- ${w.name}: ${formatPoints(w.points)} pts (${w.wins}V, ${w.kills} abates, ${w.deaths} mortes em ${w.games} partidas)`,
     ),
     "",
     "RANKING GERAL POR PONTOS (posição atual; entre parênteses, a posição antes desta semana):",
     ...s.standings.map(
       (r) =>
-        `- ${r.position}º ${r.name}: ${r.points} pts (${r.before === null ? "estreou no ranking esta semana" : `antes ${r.before}º`})`,
+        `- ${r.position}º ${r.name}: ${formatPoints(r.points)} pts (${r.before === null ? "estreou no ranking esta semana" : `antes ${r.before}º`})`,
     ),
     "",
     `Primeira partida no grupo esta semana: ${s.firstMatches.join(", ") || "ninguém"}.`,
@@ -314,11 +327,14 @@ function summaryToPrompt(s: WeekSummary): string {
         )
         .join("; ") || "nenhuma"
     }. Outras conquistas comuns/incomuns liberadas: ${s.achievements.others}.`,
+    `Subidas de faixa de nível esta semana (Neófito → Conjurador → Arcano → Arquimago → Planinauta, o topo): ${
+      s.promotions.map((p) => `${p.player} chegou a ${p.tier}`).join("; ") || "nenhuma"
+    }.`,
     ...(s.season
       ? [
           "",
           `TEMPORADA EM ANDAMENTO: ${s.season.label} (termina em ${formatDate(s.season.endsAt)}).`,
-          `Classificação da temporada até agora: ${s.season.top.map((t, i) => `${i + 1}º ${t.name} (${t.points} pts)`).join(", ") || "sem partidas"}.`,
+          `Classificação da temporada até agora: ${s.season.top.map((t, i) => `${i + 1}º ${t.name} (${formatPoints(t.points)} pts)`).join(", ") || "sem partidas"}.`,
           `Conquistas de temporada liberadas na semana: ${s.season.unlocks.join("; ") || "nenhuma"}.`,
           `Rei da Mesa (líder da temporada; quem o elimina ganha +${REGICIDE_POINTS} de Regicídio): ${s.season.king ?? "ninguém ainda"}.`,
           `Regicídios na semana: ${s.season.regicides.join(", ") || "nenhum"}.`,
@@ -363,7 +379,7 @@ function fallbackNewspaper(s: WeekSummary): string {
     "#### 🏆 Placar da semana",
     ...s.weekScores.map(
       (w) =>
-        `- ${w.name}: ${w.points} pts · ${w.wins} vitória${w.wins === 1 ? "" : "s"} · ⚔ ${w.kills} · ☠ ${w.deaths}`,
+        `- ${w.name}: ${formatPoints(w.points)} pts · ${w.wins} vitória${w.wins === 1 ? "" : "s"} · ⚔ ${w.kills} · ☠ ${w.deaths}`,
     ),
     "",
     "#### 🎲 Quem mais sentou à mesa",
@@ -379,7 +395,7 @@ function fallbackNewspaper(s: WeekSummary): string {
       ? [
           "",
           `#### 🗓️ Temporada ${s.season.label}`,
-          ...s.season.top.map((t, i) => `- ${i + 1}º ${t.name}: ${t.points} pts`),
+          ...s.season.top.map((t, i) => `- ${i + 1}º ${t.name}: ${formatPoints(t.points)} pts`),
           ...(s.season.unlocks.length ? [`- Conquistas da semana: ${s.season.unlocks.join("; ")}`] : []),
           ...(s.season.king ? [`- 👑 Rei da Mesa: ${s.season.king}`] : []),
           ...(s.season.regicides.length ? [`- Regicídio: ${s.season.regicides.join(", ")}`] : []),
@@ -391,6 +407,17 @@ function fallbackNewspaper(s: WeekSummary): string {
           "",
           "#### 🎖️ Conquistas da semana",
           ...s.achievements.highlights.map((h) => `- ${h.player} liberou **${h.name}** (${h.rarity.toLowerCase()})`),
+        ]
+      : []),
+    ...(s.promotions.length
+      ? [
+          "",
+          "#### ✨ Subiu de faixa",
+          ...s.promotions.map((p) =>
+            p.tier === TIERS.at(-1)!.name
+              ? `- **A centelha de ${p.player} se acendeu!** Agora é ${p.tier}.`
+              : `- ${p.player} chegou a **${p.tier}**`,
+          ),
         ]
       : []),
     ...(s.borrowed.length
@@ -420,7 +447,7 @@ Um parágrafo curto por partida (no máximo 6; se houver mais, agrupe as menos m
 Uma lista com os pontos de cada jogador na semana, do maior para o menor, com vitórias, abates e mortes.
 
 #### 📈 Sobe e desce
-Movimentos no ranking geral: quem subiu, quem caiu, quem estreou, sequências e primeiras vitórias. Se houver temporada em andamento, comente também a briga pela liderança da temporada e as conquistas de temporada da semana.
+Movimentos no ranking geral: quem subiu, quem caiu, quem estreou, sequências e primeiras vitórias. Se alguém subiu de faixa de nível, comemore (quem chega a Planinauta, o topo, "teve a centelha acesa": dê destaque). Se houver temporada em andamento, comente também a briga pela liderança da temporada e as conquistas de temporada da semana.
 
 #### 🎖️ Conquistas da semana
 Só se houver conquistas raras, míticas ou secretas na semana: quem liberou o quê, em tom de cerimônia. Nunca revele a condição de uma conquista secreta.

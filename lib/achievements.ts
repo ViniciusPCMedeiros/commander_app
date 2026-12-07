@@ -230,14 +230,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: "massacre",
     name: "Massacre",
     description: "Eliminar 3 oponentes na mesma partida.",
-    rarity: "rare",
+    rarity: "uncommon",
     category: "abates",
     icon: Skull,
   },
   {
     id: "mesa-limpa",
     name: "Mesa limpa",
-    description: "Vencer tendo eliminado todos os oponentes (mesa com 4 ou mais jogadores).",
+    description: "Vencer tendo eliminado todos os oponentes (mesa com 5 ou mais jogadores).",
     rarity: "mythic",
     category: "abates",
     icon: Swords,
@@ -550,12 +550,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: "saco-de-pancadas",
     name: "Saco de pancadas",
-    description: "Ser eliminado pela mesma pessoa em 3 partidas seguidas.",
+    description: "Ser eliminado pela mesma pessoa em 4 partidas seguidas.",
     rarity: "uncommon",
     category: "secretas",
     icon: HeartCrack,
     secret: true,
-    target: 3,
+    target: 4,
     metric: (s) => s.bestKillerStreak,
   },
   {
@@ -608,12 +608,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: "maratonista",
     name: "Maratonista",
-    description: "Jogar 8 partidas no mesmo dia.",
+    description: "Jogar 4 partidas no mesmo dia.",
     rarity: "uncommon",
     category: "secretas",
     icon: Timer,
     secret: true,
-    target: 8,
+    target: 4,
     metric: (s) => s.bestDayGames,
   },
   {
@@ -808,7 +808,8 @@ export function computeAchievements(parts: Part[], players: AchievementPlayer[])
       // Conquistas de momento
       const victims = table.filter((v) => !v.is_winner && v.eliminated_by === p.pilot_id);
       if (sc.kills >= 3) unlock("massacre", p.pilot_id, p);
-      if (p.is_winner && table.length >= 4 && sc.kills === table.length - 1) unlock("mesa-limpa", p.pilot_id, p);
+      // Mesa de 5+: na de 4, quem vence costuma eliminar todo mundo (metade das partidas)
+      if (p.is_winner && table.length >= 5 && sc.kills === table.length - 1) unlock("mesa-limpa", p.pilot_id, p);
       for (const v of victims) {
         // Vingança de quem eliminou; bumerangue (secreta) para quem levou o troco
         if (lastKilledBy.get(`${p.pilot_id}:${v.pilot_id}`)) {

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { syncAchievements } from "@/lib/achievement-sync";
+import { syncLevels } from "@/lib/level-sync";
 import { refreshWeeklyInsights } from "@/lib/insights";
 import { publishSeasonNewspaper } from "@/lib/season-newspaper";
 import { closeDueSeasons, runContractWeek, seasonsMissingNewspaper } from "@/lib/seasons-data";
@@ -44,6 +45,8 @@ export async function POST(request: NextRequest) {
     if (closed.length) {
       result.seasons = closed.map((c) => c.number);
       console.log(`Temporada(s) encerrada(s): ${closed.map((c) => `T${c.number}`).join(", ")}.`);
+      // Pódio, Coroa e Lenda dão XP: o nível já sai atualizado
+      await syncLevels(admin);
       revalidatePath("/", "layout");
     }
     // Edição de encerramento: também refaz as que falharam em rodadas anteriores.

@@ -9,16 +9,20 @@ export type EliminationKind = "opponent" | "self" | "other";
  */
 export const ELIMINATION_REASONS: { value: string; kind: EliminationKind; points: number }[] = [
   { value: "Combate", kind: "opponent", points: 1 },
-  { value: "Dano de Comandante", kind: "opponent", points: 2 },
+  { value: "Dano de Comandante", kind: "opponent", points: 1.5 },
   { value: "Combo", kind: "opponent", points: 0 },
   { value: "Veneno", kind: "opponent", points: 1 },
   { value: "Mill (grimório vazio) do inimigo", kind: "opponent", points: 2 },
   { value: "Drenagem do inimigo", kind: "opponent", points: 1 },
   { value: "Drenagem própria", kind: "self", points: -1 },
   { value: "Mill próprio", kind: "self", points: -1 },
+  // Ex.: não pagar o custo de um Pacto no upkeep, perder pelo efeito de uma carta sua
+  { value: "Efeito de carta própria", kind: "self", points: -1 },
   { value: "Concedeu", kind: "other", points: 0 },
-  { value: "Outro", kind: "other", points: 0 },
 ];
+
+/** Motivos que saíram da lista, mas continuam nas partidas antigas (mostrados ao editar). */
+export const LEGACY_ELIMINATION_REASONS = ["Outro"];
 
 export const ELIMINATION_GROUPS: { label: string; kind: EliminationKind }[] = [
   { label: "Causado por um oponente", kind: "opponent" },

@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ColorPips } from "@/components/color-pips";
 import { NativeSelect } from "@/components/native-select";
 import { createMatch, updateMatch, type MatchInput } from "@/lib/actions/matches";
-import { ELIMINATION_GROUPS, ELIMINATION_REASONS, eliminationKind } from "@/lib/elimination";
+import { ELIMINATION_GROUPS, ELIMINATION_REASONS, LEGACY_ELIMINATION_REASONS, eliminationKind } from "@/lib/elimination";
 import { commanderLabel, MATCH_NOTES_MAX, WIN_CONDITIONS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Deck } from "@/lib/types";
@@ -296,6 +296,9 @@ export function MatchForm({
                       }}
                     >
                       <option value="">Como foi eliminado? (opcional)</option>
+                      {LEGACY_ELIMINATION_REASONS.includes(seat.elimination_reason) && (
+                        <option value={seat.elimination_reason}>{seat.elimination_reason} (antigo)</option>
+                      )}
                       {ELIMINATION_GROUPS.map((g) => (
                         <optgroup key={g.kind} label={g.label}>
                           {ELIMINATION_REASONS.filter((r) => r.kind === g.kind).map((r) => (

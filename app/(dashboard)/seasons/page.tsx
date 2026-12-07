@@ -9,10 +9,11 @@ import { RARITY_STYLE } from "@/components/achievement-badge";
 import { PageHeader } from "@/components/page-header";
 import { KingBadge } from "@/components/king-badge";
 import { PlayerTitle } from "@/components/player-title";
+import { PlayerLevel } from "@/components/player-level";
 import { SeasonAchievementIcon } from "@/components/season-badge";
 import { RARITY_LABEL } from "@/lib/achievements";
 import { requireUser } from "@/lib/auth";
-import { formatDate, formatDateTime, initials } from "@/lib/format";
+import { formatDate, formatDateTime, formatPoints, initials } from "@/lib/format";
 import { loadRanking, sortRows } from "@/lib/ranking";
 import { isRoot } from "@/lib/roles";
 import {
@@ -350,13 +351,14 @@ export default async function SeasonsPage(props: PageProps<"/seasons">) {
                   {p.avatar_url && <AvatarImage src={p.avatar_url} alt="" />}
                   <AvatarFallback className="text-[10px]">{initials(p.name)}</AvatarFallback>
                 </Avatar>
-                <span className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
-                  <span className="truncate">{p.name}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <span className="truncate font-medium">{p.name}</span>
+                  <PlayerLevel id={p.id} />
                   {p.id === king && <KingBadge compact />}
                 </span>
                 <span className="text-right">
-                  <span className="block font-semibold text-primary tabular-nums">{p.points} pts</span>
-                  {p.bonus > 0 && <span className="block text-[10px] text-amber-300 tabular-nums">+{p.bonus} extras</span>}
+                  <span className="block font-semibold text-primary tabular-nums">{formatPoints(p.points)} pts</span>
+                  {p.bonus > 0 && <span className="block text-[10px] text-amber-300 tabular-nums">+{formatPoints(p.bonus)} extras</span>}
                 </span>
               </Link>
             ))}

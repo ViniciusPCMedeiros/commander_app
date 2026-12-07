@@ -1,11 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateAICompletion } from "@/lib/ai";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPoints } from "@/lib/format";
 import { splitHeadline } from "@/lib/newspaper";
 import { loadRanking, sortRows } from "@/lib/ranking";
 import { RARITY_LABEL } from "@/lib/achievements";
-import { seasonLabel, titleFor, type Season } from "@/lib/seasons";
+import { SCORING_SUMMARY } from "@/lib/scoring";
+import { REGICIDE_POINTS, seasonLabel, titleFor, type Season } from "@/lib/seasons";
 import { loadSeasonBoard, loadSeasonUnlocks } from "@/lib/seasons-data";
 
 /**
@@ -70,10 +71,10 @@ function summaryToPrompt(s: Summary): string {
     `TEMPORADA ${s.season.number}: ${t.name}${t.description ? ` — ${t.description}` : ""}`,
     `Período: ${formatDate(s.season.starts_at)} a ${formatDate(s.season.ends_at)}. Partidas aprovadas: ${s.matches}.`,
     "",
-    "CLASSIFICAÇÃO FINAL (vitória +4; abate de 0 a +2 conforme o tipo; morte por conta própria −1; Regicídio +2; contratos +1 a +3):",
+    `CLASSIFICAÇÃO FINAL (${SCORING_SUMMARY}; Regicídio +${REGICIDE_POINTS}; contratos +1 a +3):`,
     ...s.standings.map(
       (p, i) =>
-        `- ${i + 1}º ${p.name}: ${p.points} pts (${p.wins}V, ${p.kills} abates, ${p.deaths} mortes em ${p.games} partidas)`,
+        `- ${i + 1}º ${p.name}: ${formatPoints(p.points)} pts (${p.wins}V, ${p.kills} abates, ${p.deaths} mortes em ${p.games} partidas)`,
     ),
     "",
     `Título Coroa (1º lugar) — "${titleFor(s.season, "coroa").label}": ${s.coroa.join(", ") || "ninguém"}.`,
@@ -134,7 +135,7 @@ function fallback(s: Summary): string {
     `A temporada **${seasonLabel(s.season)}** terminou depois de **${s.matches} partidas** (${formatDate(s.season.starts_at)} a ${formatDate(s.season.ends_at)}).`,
     "",
     "#### 📊 Classificação final",
-    ...s.standings.map((p, i) => `- ${i + 1}º ${p.name}: ${p.points} pts · ${p.wins}V · ⚔ ${p.kills} · ☠ ${p.deaths}`),
+    ...s.standings.map((p, i) => `- ${i + 1}º ${p.name}: ${formatPoints(p.points)} pts · ${p.wins}V · ⚔ ${p.kills} · ☠ ${p.deaths}`),
     "",
     "#### ✨ Títulos",
     `- Coroa (“${titleFor(s.season, "coroa").label}”): ${s.coroa.join(", ") || "ninguém"}`,

@@ -40,11 +40,77 @@ export const CHANGELOG: Release[] = [
         kind: "novo",
         text: "Admin → Contratos: fila de reivindicações para aprovar ou recusar (ninguém aprova a própria) e, para o root, o catálogo de desafios e os contratos em jogo.",
       },
+      {
+        kind: "novo",
+        text: "Contratos também dão XP de Nível: +20 (comum), +40 (raro) ou +60 (mítico) por contrato cumprido e aprovado. O card Nível do perfil mostra quanto veio deles.",
+      },
+    ],
+  },
+  {
+    version: "1.4.2",
+    date: "2026-12-07T11:17:00-03:00",
+    title: "Ajuste de conquistas e faixas",
+    changes: [
+      {
+        kind: "melhoria",
+        text: "Mesa limpa (mítica) agora exige mesa de 5 ou mais jogadores: na de 4, quem vence costuma eliminar todo mundo, e metade das partidas virava mesa limpa. Quem já tem a conquista continua com ela.",
+      },
+      {
+        kind: "melhoria",
+        text: "Massacre (eliminar 3 na mesma partida) passa de rara para incomum e vale 25 XP em vez de 50.",
+      },
+      {
+        kind: "melhoria",
+        text: "Duas conquistas secretas recalibradas para o ritmo do grupo: uma ficou um pouco mais difícil e outra, que só saía em evento, ficou alcançável numa noite boa de jogo.",
+      },
+      {
+        kind: "melhoria",
+        text: "Faixas de cima mais longas, para Planinauta ser coisa de quem joga há mais de um ano: Arquimago a partir de 2.500 XP e Planinauta a partir de 5.000 (Mestre em 8.000). As divisões de Arcano foram espaçadas na mesma proporção. Ninguém perdeu faixa.",
+      },
+    ],
+  },
+  {
+    version: "1.4.1",
+    date: "2026-12-07T10:16:00-03:00",
+    title: "Nível",
+    changes: [
+      {
+        kind: "novo",
+        text: "Nível: cada pessoa ganha XP com partidas, vitórias, abates, conquistas, temporadas e decks diferentes jogados, e sobe de faixa (Neófito, Conjurador, Arcano, Arquimago, Planinauta), cada uma com 3 divisões: Iniciante, Adepto e Mestre. O XP nunca cai e vale todo o histórico.",
+      },
+      {
+        kind: "novo",
+        text: "No perfil, o card Nível mostra a faixa e a divisão (ex.: Arcano Adepto), quanto falta para a próxima e de onde veio cada ponto de XP. A faixa também aparece no perfil."
+      },
+      {
+        kind: "novo",
+        text: "O símbolo da faixa aparece ao lado do nome em todo o app: ranking, painel, partidas, rivalidades, temporada, conquistas, decks e histórico. Passe o mouse para ver o nome da faixa.",
+      },
+      {
+        kind: "novo",
+        text: "Página Níveis (pelo Ranking): o nível de todo mundo, quantas pessoas há em cada faixa e como ganhar XP.",
+      },
+      {
+        kind: "melhoria",
+        text: "Conquistas de coleção não dão XP (cadastrar cartas não sobe nível); só contam os decks que já foram jogados em partidas aprovadas.",
+      },
+      {
+        kind: "novo",
+        text: "Subidas de faixa no Histórico e na linha do tempo do perfil, com a data em que aconteceram (inclusive as antigas). Quem chega a Planinauta ganha destaque: a centelha se acendeu! A Gazeta da semana também conta quem subiu de faixa.",
+      },
+      {
+        kind: "melhoria",
+        text: "O ranking agora é por temporada: durante uma temporada, o Ranking e o Painel mostram a pontuação dela, e cada temporada nova recomeça do zero. Entre uma temporada e outra, fica o resultado final da última. Nível, Elo, vitórias, abates e partidas da carreira não zeram. \"Desde sempre\" continua nos filtros do Ranking.",
+      },
+      {
+        kind: "novo",
+        text: "Admin → Temporadas: botão Relançar nas temporadas encerradas. Traz o mesmo tema de volta (ex.: Festas um ano depois), já aberto para trocar as conquistas antes de lançar. Funciona mesmo se o tema tiver sido excluído.",
+      },
     ],
   },
   {
     version: "1.4.0",
-    date: "2026-12-04T20:00:00-03:00",
+    date: "2026-12-07T10:15:00-03:00",
     title: "Temporadas",
     changes: [
       {
@@ -71,8 +137,73 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "1.3.3",
+    date: "2026-12-04T16:46:00-03:00",
+    title: "Vitória vale pelo tamanho da mesa",
+    changes: [
+      {
+        kind: "melhoria",
+        text: "Pontuação da vitória agora acompanha o tamanho da mesa: +1 ponto por jogador (2 jogadores = +2, 4 = +4, 6 = +6), até no máximo +8 em mesas de 8 ou mais. Substitui o antigo +4 (mesa de até 4) / +5 (mesão). Participação, abates e penalidades continuam iguais, e o ranking foi recalculado para todo o histórico; vitórias, abates, mortes e partidas não mudam.",
+      },
+    ],
+  },
+  {
+    version: "1.3.2",
+    date: "2026-12-01T10:27:00-03:00",
+    title: "Decks e pontuação nova",
+    changes: [
+      {
+        kind: "correcao",
+        text: "Editar deck: a imagem da carta ao lado da lista agora acompanha a rolagem, em vez de ficar parada lá em cima.",
+      },
+      {
+        kind: "melhoria",
+        text: "Página do deck reorganizada: a lista aparece separada por tipo (como no editor), sem a caixinha de rolagem, com a imagem da carta ao lado quando você passa o mouse. O checklist pré-jogo e \"Quem pode usar\" ficam numa coluna à direita.",
+      },
+      {
+        kind: "melhoria",
+        text: "Checklist pré-jogo mais enxuto: mostra as cartas que faltam na coleção, as divididas com outros decks (e em quais) e os proxies, sem repetir texto.",
+      },
+      {
+        kind: "novo",
+        text: "Proxies mais rápidos: um botão marca de uma vez como proxy todas as cartas que não estão na sua coleção (na página do deck e no editor), e o botão \"Como proxy\" no editor faz as cartas adicionadas pela busca já entrarem como proxy.",
+      },
+      {
+        kind: "correcao",
+        text: "Painel: o ranking agora segue a mesma ordem da página Ranking (por pontos), mostra a coluna de pontos e só o top 10 — e a sua posição, se você estiver fora dele.",
+      },
+      {
+        kind: "melhoria",
+        text: "Partidas: o histórico mostra 20 por página, com botões para ir às mais antigas, e a aba mostra o total de partidas (antes parava nas 100 mais recentes e a página ficava enorme).",
+      },
+      {
+        kind: "melhoria",
+        text: "Ajustes visuais: no celular, os números do perfil não deixam mais um cartão sozinho na última linha; em Rivalidades, um aviso mostra que o quadro rola para o lado quando há muita gente.",
+      },
+      {
+        kind: "melhoria",
+        text: "Pontuação nova do ranking, valendo para todo o histórico: +0,5 por partida para todos da mesa; vitória +4 (mesa de até 4) ou +5 (mesão de 5 ou mais); eliminar por Dano de Comandante agora vale 1,5. Quem vence não soma pontos pelos abates daquela partida (contra o efeito bola de neve), mas eles continuam contando nos abates, no perfil e nas rivalidades. Morrer por efeito próprio continua tirando 1 ponto. Meio ponto aparece como 50,5.",
+      },
+      {
+        kind: "novo",
+        text: "Novo motivo de eliminação: \"Efeito de carta própria\" (ex.: não pagar o custo de um Pacto), que tira 1 ponto de quem morreu, como Drenagem e Mill próprios. A opção \"Outro\" saiu da lista; partidas antigas com ela continuam como estavam.",
+      },
+    ],
+  },
+  {
+    version: "1.3.1",
+    date: "2026-12-01T08:11:00-03:00",
+    title: "Coleção gerenciada pelo root",
+    changes: [
+      {
+        kind: "melhoria",
+        text: "O root agora pode adicionar cartas à coleção de qualquer jogador (Importar em lote, escolhendo a pessoa em \"Ver coleção de\"), além de ajustar quantidades, marcar troca e remover cartas.",
+      },
+    ],
+  },
+  {
     version: "1.3.0",
-    date: "2026-11-25T14:30:00-03:00",
+    date: "2026-11-30T12:13:00-03:00",
     title: "Rivalidades e conquistas",
     changes: [
       {

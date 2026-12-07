@@ -2,7 +2,7 @@ import { ACHIEVEMENT_BY_ID, isHighlight, type Achievements } from "@/lib/achieve
 import { CHANGELOG } from "@/lib/changelog";
 import type { PlayerMilestones } from "@/lib/types";
 
-export type MilestoneKind = "joined" | "first_match" | "first_win" | "release" | "achievement" | "season";
+export type MilestoneKind = "joined" | "first_match" | "first_win" | "release" | "achievement" | "season" | "level";
 
 export interface MilestoneEvent {
   kind: MilestoneKind;
@@ -21,6 +21,8 @@ export interface MilestoneEvent {
   achievementId?: string;
   /** Início ou fim de temporada (kind "season"). */
   season?: SeasonMilestone;
+  /** Subiu de faixa de nível (kind "level"): índice em TIERS. */
+  tier?: number;
 }
 
 export interface SeasonMilestone {
@@ -43,11 +45,14 @@ export function milestoneEvents(
     releases = false,
     achievements,
     seasons,
+    promotions,
   }: {
     releases?: boolean;
     achievements?: Achievements;
     /** Temporadas iniciadas (com os donos da Coroa e da Lenda, se encerradas). */
     seasons?: (Omit<SeasonMilestone, "phase"> & { startsAt: string; closedAt: string | null })[];
+    /** Subidas de faixa, com o nome de quem subiu (o root não tem nível). */
+    promotions?: { user_id: string; name: string; tier: number; reached_at: string }[];
   } = {},
 ): MilestoneEvent[] {
   const events: MilestoneEvent[] = [];
@@ -107,6 +112,9 @@ export function milestoneEvents(
     events.push({ kind: "season", at: s.startsAt, ...base });
     if (s.closedAt) events.push({ kind: "season", at: s.closedAt, ...base, season: { ...s, phase: "end" } });
   }
+  for (const p of promotions ?? []) {
+    events.push({ kind: "level", at: p.reached_at, userId: p.user_id, name: p.name, tier: p.tier });
+  }
   // Mais recente primeiro; no empate, "entrou" antes de "jogou" antes de "venceu" (lido de baixo para cima)
   const order: Record<MilestoneKind, number> = {
     release: 0,
@@ -115,6 +123,8 @@ export function milestoneEvents(
     first_match: 2,
     first_win: 3,
     achievement: 4,
+    // A subida costuma vir da partida ou conquista do mesmo instante: aparece acima delas
+    level: 5,
   };
   return events.sort((a, b) => b.at.localeCompare(a.at) || order[b.kind] - order[a.kind]);
 }

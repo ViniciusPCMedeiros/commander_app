@@ -7,18 +7,23 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ColorPips } from "@/components/color-pips";
 import { CommanderArt } from "@/components/commander-art";
 import { MatchCard } from "@/components/match-card";
+import { PlayerLevel } from "@/components/player-level";
 import { loadMatchChips } from "@/lib/match-chips";
 import { WeeklyContracts } from "@/components/weekly-contracts";
-import { seasonLabel } from "@/lib/seasons";
-import { loadOpenContracts } from "@/lib/seasons-data";
+import { loadRanking, sortRows } from "@/lib/ranking";
+import { rankingSeason, seasonLabel, seasonStatus } from "@/lib/seasons";
+import { loadOpenContracts, loadSeasonBoard, loadSeasons } from "@/lib/seasons-data";
+import { cn } from "@/lib/utils";
 import { isAIConfigured } from "@/lib/ai";
 import { requireUser } from "@/lib/auth";
-import { commanderLabel, formatPct, initials } from "@/lib/format";
+import { commanderLabel, formatPct, formatPoints, initials } from "@/lib/format";
 import { MATCH_SELECT } from "@/lib/newspaper";
 import type { DeckStats, MatchWithParticipants, PlayerStats, WeeklyNewspaper } from "@/lib/types";
 import { NewspaperCard } from "./newspaper-card";
 import { RankPosition } from "@/components/rank-badges";
 import { PageHeader } from "@/components/page-header";
+
+const RANKING_TOP = 10;
 
 export default async function DashboardPage() {
   const { supabase, profile } = await requireUser();
@@ -26,8 +31,13 @@ export default async function DashboardPage() {
   const achievementsLoad = loadMatchChips(supabase);
   const contractsLoad = loadOpenContracts(supabase);
 
-  const [players, decks, approvedCount, pendingCount, activeDecks, newspaper, recent] = await Promise.all([
-    supabase.from("player_stats").select("*").returns<PlayerStats[]>(),
+  // Com temporada, o ranking do painel é o da temporada (a pontuação recomeça a cada uma)
+  const season = rankingSeason(await loadSeasons(supabase));
+  // Na temporada, a classificação soma os extras (Regicídio e contratos), igual à página Ranking
+  const seasonBoard = season ? loadSeasonBoard(supabase, season) : null;
+
+  const [players, decks, approvedCount, pendingCount, activeDecks, newspaper, recent, rankingData] = await Promise.all([
+    supabase.from("player_stats").select("user_id").returns<Pick<PlayerStats, "user_id">[]>(),
     supabase
       .from("deck_stats")
       .select("*")
@@ -52,16 +62,24 @@ export default async function DashboardPage() {
       .order("played_at", { ascending: false })
       .limit(3)
       .returns<MatchWithParticipants[]>(),
+    loadRanking(
+      supabase,
+      "all",
+      season ? { start: new Date(season.starts_at), end: new Date(season.ends_at) } : undefined,
+      (await seasonBoard)?.bonuses,
+    ),
   ]);
 
-  const ranking = [...(players.data ?? [])].sort(
-    (a, b) =>
-      b.total_wins - a.total_wins || Number(b.overall_winrate) - Number(a.overall_winrate) || b.total_games - a.total_games,
-  );
+  // Mesma ordem da página Ranking (pontos; da temporada, se houver); aqui só o top 10, e a sua posição se estiver fora dele
+  const ranking = sortRows(rankingData.players, "points");
+  const myIndex = ranking.findIndex((p) => p.id === profile.id);
+  const rankingRows = ranking
+    .map((p, i) => ({ ...p, position: i + 1 }))
+    .filter((_, i) => i < RANKING_TOP || i === myIndex);
 
   const kpis = [
     { label: "Partidas validadas", value: approvedCount.count ?? 0, icon: Swords },
-    { label: "Jogadores", value: ranking.length, icon: Users },
+    { label: "Jogadores", value: players.data?.length ?? 0, icon: Users },
     { label: "Decks ativos", value: activeDecks.count ?? 0, icon: Crown },
     { label: "Aguardando moderação", value: pendingCount.count ?? 0, icon: Hourglass, href: "/matches?tab=queue" },
   ];
@@ -112,7 +130,9 @@ export default async function DashboardPage() {
                 <Medal className="size-5 text-primary" /> Ranking de jogadores
               </CardTitle>
               <CardDescription className="flex items-center justify-between gap-2">
-                Somente partidas aprovadas.
+                {season
+                  ? `${seasonLabel(season)}${{ active: "", upcoming: "", ended: " · encerrando", closed: " · resultado final" }[seasonStatus(season)]}. Somente partidas aprovadas.`
+                  : "Por pontos, desde sempre."}
                 <Link href="/ranking" className="text-foreground hover:underline">
                   Ver ranking completo →
                 </Link>
@@ -124,32 +144,46 @@ export default async function DashboardPage() {
                   <TableRow>
                     <TableHead className="w-8">#</TableHead>
                     <TableHead>Jogador</TableHead>
+                    <TableHead className="text-right">Pts</TableHead>
                     <TableHead className="text-right">V</TableHead>
                     <TableHead className="text-right">J</TableHead>
-                    <TableHead className="text-right">Win%</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">Emprestado</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">Win%</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {ranking.map((p, i) => (
-                    <TableRow key={p.user_id}>
+                  {rankingRows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                        {season ? "Nenhuma partida na temporada ainda: todo mundo começa do zero." : "Nenhuma partida aprovada ainda."}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {rankingRows.map((p) => (
+                    <TableRow
+                      key={p.id}
+                      className={cn(
+                        p.id === profile.id && "bg-primary/5",
+                        p.position > RANKING_TOP && "border-t-2 border-dashed",
+                      )}
+                    >
                       <TableCell>
-                        <RankPosition position={i + 1} className="text-lg" />
+                        <RankPosition position={p.position} className="text-lg" />
                       </TableCell>
                       <TableCell>
-                        <Link href={`/players/${p.user_id}`} className="flex items-center gap-2 hover:underline">
+                        <Link href={`/players/${p.id}`} className="flex items-center gap-2 hover:underline">
                           <Avatar className="size-6">
                             {p.avatar_url && <AvatarImage src={p.avatar_url} alt="" />}
-                            <AvatarFallback className="text-[10px]">{initials(p.player_name)}</AvatarFallback>
+                            <AvatarFallback className="text-[10px]">{initials(p.name)}</AvatarFallback>
                           </Avatar>
-                          {p.player_name}
+                          {p.name}
+                          <PlayerLevel id={p.id} />
                         </Link>
                       </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">{p.total_wins}</TableCell>
-                      <TableCell className="text-right tabular-nums">{p.total_games}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatPct(p.overall_winrate)}</TableCell>
+                      <TableCell className="text-right font-semibold text-primary tabular-nums">{formatPoints(p.points)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{p.wins}</TableCell>
+                      <TableCell className="text-right tabular-nums">{p.games}</TableCell>
                       <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
-                        {p.borrowed_deck_wins}/{p.borrowed_deck_games}
+                        {formatPct(p.winrate)}
                       </TableCell>
                     </TableRow>
                   ))}

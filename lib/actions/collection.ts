@@ -2,14 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { isRoot } from "@/lib/roles";
 import { getCardImage, getCardsCollection, getManaCost, parseDecklist } from "@/lib/scryfall";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { scheduleAchievementSync } from "@/lib/achievement-sync";
 
+/** Importa cartas para a própria coleção ou, se for o root, para a de outro jogador (forUserId). */
 export async function importCollection(
   text: string,
+  forUserId?: string,
 ): Promise<{ error?: string; imported?: number; notFound?: string[]; skippedProxies?: number }> {
   const { supabase, profile } = await requireUser();
+  const ownerId = forUserId ?? profile.id;
+  if (ownerId !== profile.id && !isRoot(profile.role)) return { error: "Você só pode importar para a sua coleção." };
   if (text.length > 40_000) return { error: "Lista grande demais: importe em partes de até 1000 cartas." };
   const all = parseDecklist(text);
   // Proxy não é cópia física: não entra na coleção
@@ -22,7 +27,7 @@ export async function importCollection(
 
   // Soma ao que já existe na coleção
   const existing = await fetchAll<{ card_name: string; quantity: number }>((from, to) =>
-    supabase.from("user_cards").select("card_name, quantity").eq("user_id", profile.id).order("id").range(from, to),
+    supabase.from("user_cards").select("card_name, quantity").eq("user_id", ownerId).order("id").range(from, to),
   );
   const existingQty = new Map(existing.map((e) => [e.card_name.toLowerCase(), e.quantity]));
 
@@ -34,7 +39,7 @@ export async function importCollection(
     const prev = rows.get(card.name.toLowerCase());
     const base = (prev?.quantity as number | undefined) ?? existingQty.get(card.name.toLowerCase()) ?? 0;
     rows.set(card.name.toLowerCase(), {
-      user_id: profile.id,
+      user_id: ownerId,
       scryfall_id: card.id,
       card_name: card.name,
       mana_cost: getManaCost(card),
