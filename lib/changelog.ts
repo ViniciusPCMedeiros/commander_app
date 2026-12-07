@@ -16,6 +16,30 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.4.2",
+    // Data provisória: acertar no dia do deploy
+    date: "2026-12-07T11:17:00-03:00",
+    title: "Ajuste de conquistas e faixas",
+    changes: [
+      {
+        kind: "melhoria",
+        text: "Mesa limpa (mítica) agora exige mesa de 5 ou mais jogadores: na de 4, quem vence costuma eliminar todo mundo, e metade das partidas virava mesa limpa. Quem já tem a conquista continua com ela.",
+      },
+      {
+        kind: "melhoria",
+        text: "Massacre (eliminar 3 na mesma partida) passa de rara para incomum e vale 25 XP em vez de 50.",
+      },
+      {
+        kind: "melhoria",
+        text: "Duas conquistas secretas recalibradas para o ritmo do grupo: uma ficou um pouco mais difícil e outra, que só saía em evento, ficou alcançável numa noite boa de jogo.",
+      },
+      {
+        kind: "melhoria",
+        text: "Faixas de cima mais longas, para Planinauta ser coisa de quem joga há mais de um ano: Arquimago a partir de 2.500 XP e Planinauta a partir de 5.000 (Mestre em 8.000). As divisões de Arcano foram espaçadas na mesma proporção. Ninguém perdeu faixa.",
+      },
+    ],
+  },
+  {
     version: "1.4.1",
     date: "2026-12-07T10:16:00-03:00",
     title: "Nível",

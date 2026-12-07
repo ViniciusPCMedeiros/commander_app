@@ -23,11 +23,11 @@ export const TIERS: { steps: [number, number, number]; name: string; icon: Lucid
   // Livro aberto: o primeiro grimório de feitiços
   { steps: [250, 420, 580], name: "Conjurador", icon: BookOpen, color: "text-cyan-300" },
   // Olho arcano: enxerga o conhecimento oculto
-  { steps: [750, 1080, 1420], name: "Arcano", icon: Eye, color: "text-violet-300" },
+  { steps: [750, 1330, 1920], name: "Arcano", icon: Eye, color: "text-violet-300" },
   // Abertura: lente de artefato, poder concentrado
-  { steps: [1750, 2330, 2920], name: "Arquimago", icon: Aperture, color: "text-amber-300" },
+  { steps: [2500, 3330, 4170], name: "Arquimago", icon: Aperture, color: "text-amber-300" },
   // Centelha atravessando a fenda entre os planos
-  { steps: [3500, 4750, 6000], name: "Planinauta", icon: PlaneswalkerSpark, color: "text-orange-400" },
+  { steps: [5000, 6500, 8000], name: "Planinauta", icon: PlaneswalkerSpark, color: "text-orange-400" },
 ];
 
 /** Faixa e divisão de cada pessoa ([faixa, divisão]), para o símbolo ao lado dos nomes. */
