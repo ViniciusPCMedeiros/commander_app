@@ -42,6 +42,10 @@ export const CHANGELOG: Release[] = [
         text: "Conquistas de coleção não dão XP (cadastrar cartas não sobe nível); só contam os decks que já foram jogados em partidas aprovadas.",
       },
       {
+        kind: "novo",
+        text: "Subidas de faixa no Histórico e na linha do tempo do perfil, com a data em que aconteceram (inclusive as antigas). Quem chega a Planinauta ganha destaque: a centelha se acendeu! A Gazeta da semana também conta quem subiu de faixa.",
+      },
+      {
         kind: "melhoria",
         text: "O ranking agora é por temporada: durante uma temporada, o Ranking e o Painel mostram a pontuação dela, e cada temporada nova recomeça do zero. Entre uma temporada e outra, fica o resultado final da última. Nível, Elo, vitórias, abates e partidas da carreira não zeram. \"Desde sempre\" continua nos filtros do Ranking.",
       },

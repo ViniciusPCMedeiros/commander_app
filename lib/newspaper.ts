@@ -4,6 +4,8 @@ import { generateAICompletion } from "@/lib/ai";
 import { commanderLabel, formatDate, HIDDEN_PLAYER } from "@/lib/format";
 import { loadRanking, sortRows } from "@/lib/ranking";
 import { scoreMatch } from "@/lib/scoring";
+import { loadPromotions } from "@/lib/level-data";
+import { TIERS } from "@/lib/level-tiers";
 import { seasonLabel } from "@/lib/seasons";
 import { loadSeasons, loadSeasonUnlocks } from "@/lib/seasons-data";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -45,6 +47,8 @@ interface WeekSummary {
     highlights: { player: string; name: string; rarity: string; description: string | null }[];
     others: number;
   };
+  /** Quem subiu de faixa de nível na semana (nome da faixa nova). */
+  promotions: { player: string; tier: string }[];
   /** Temporada que estava valendo na semana (classificação até o fim da semana e conquistas da semana). */
   season: { label: string; endsAt: string; top: { name: string; points: number }[]; unlocks: string[] } | null;
 }
@@ -189,6 +193,14 @@ export async function buildWeekSummary(supabase: SupabaseClient, weekStart: Date
       description: a.secret ? null : a.description,
     }));
 
+  // Subidas de faixa de nível na semana
+  const promotions = (await loadPromotions(supabase))
+    .filter((p) => {
+      const at = Date.parse(p.reached_at);
+      return at >= weekStart.getTime() && at <= weekEnd.getTime() && nameOf(p.user_id);
+    })
+    .map((p) => ({ player: nameOf(p.user_id)!, tier: TIERS[p.tier].name }));
+
   // Temporada que cobre a semana
   const seasons = await loadSeasons(supabase);
   const season = seasons.find((x) => new Date(x.starts_at) <= weekEnd && new Date(x.ends_at) > weekStart);
@@ -223,6 +235,7 @@ export async function buildWeekSummary(supabase: SupabaseClient, weekStart: Date
     weekEnd,
     season: seasonInfo,
     achievements: { highlights, others: weekUnlocks.length - highlights.length },
+    promotions,
     matches,
     winsByPlayer: countBy(winners, (p) => p.pilot?.name ?? HIDDEN_PLAYER),
     gamesByPlayer: countBy(parts, (p) => p.pilot?.name ?? HIDDEN_PLAYER),
@@ -298,6 +311,9 @@ function summaryToPrompt(s: WeekSummary): string {
         )
         .join("; ") || "nenhuma"
     }. Outras conquistas comuns/incomuns liberadas: ${s.achievements.others}.`,
+    `Subidas de faixa de nível esta semana (Neófito → Conjurador → Arcano → Arquimago → Planinauta, o topo): ${
+      s.promotions.map((p) => `${p.player} chegou a ${p.tier}`).join("; ") || "nenhuma"
+    }.`,
     ...(s.season
       ? [
           "",
@@ -371,6 +387,17 @@ function fallbackNewspaper(s: WeekSummary): string {
           ...s.achievements.highlights.map((h) => `- ${h.player} liberou **${h.name}** (${h.rarity.toLowerCase()})`),
         ]
       : []),
+    ...(s.promotions.length
+      ? [
+          "",
+          "#### ✨ Subiu de faixa",
+          ...s.promotions.map((p) =>
+            p.tier === TIERS.at(-1)!.name
+              ? `- **A centelha de ${p.player} se acendeu!** Agora é ${p.tier}.`
+              : `- ${p.player} chegou a **${p.tier}**`,
+          ),
+        ]
+      : []),
     ...(s.borrowed.length
       ? [
           "",
@@ -398,7 +425,7 @@ Um parágrafo curto por partida (no máximo 6; se houver mais, agrupe as menos m
 Uma lista com os pontos de cada jogador na semana, do maior para o menor, com vitórias, abates e mortes.
 
 #### 📈 Sobe e desce
-Movimentos no ranking geral: quem subiu, quem caiu, quem estreou, sequências e primeiras vitórias. Se houver temporada em andamento, comente também a briga pela liderança da temporada e as conquistas de temporada da semana.
+Movimentos no ranking geral: quem subiu, quem caiu, quem estreou, sequências e primeiras vitórias. Se alguém subiu de faixa de nível, comemore (quem chega a Planinauta, o topo, "teve a centelha acesa": dê destaque). Se houver temporada em andamento, comente também a briga pela liderança da temporada e as conquistas de temporada da semana.
 
 #### 🎖️ Conquistas da semana
 Só se houver conquistas raras, míticas ou secretas na semana: quem liberou o quê, em tom de cerimônia. Nunca revele a condição de uma conquista secreta.

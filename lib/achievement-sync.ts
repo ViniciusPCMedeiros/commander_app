@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeAllAchievements } from "@/lib/achievements";
+import { syncLevels } from "@/lib/level-sync";
 import { syncSeasons } from "@/lib/seasons-data";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -93,6 +94,10 @@ async function runSync(admin: SupabaseClient): Promise<SyncResult> {
 
   // 4. Conquistas de temporada (mesmas regras)
   const season = await syncSeasons(admin);
+
+  // 5. Nível, subidas de faixa e Elo (dependem das partidas e das conquistas acima)
+  const levels = await syncLevels(admin);
+  if (levels.promotions) console.log(`Nível: ${levels.promotions} subida(s) de faixa.`);
 
   return { added: rows.length + season.added, removed: removed + season.removed };
 }

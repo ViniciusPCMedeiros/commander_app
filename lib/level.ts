@@ -104,42 +104,83 @@ export function seasonKeyXp(season: Pick<Season, "achievements"> | undefined, ke
   return XP.seasonAchievement;
 }
 
-export function computeLevels(input: {
+export interface LevelInput {
   parts: LevelPart[];
-  achievements: { user_id: string; achievement_id: string }[];
-  seasonUnlocks: { user_id: string; season_id: string; achievement_key: string }[];
+  achievements: { user_id: string; achievement_id: string; unlocked_at: string }[];
+  seasonUnlocks: { user_id: string; season_id: string; achievement_key: string; unlocked_at: string }[];
   seasons: Pick<Season, "id" | "achievements">[];
   visible: Set<string>;
-}): Map<string, Level> {
-  const sources = new Map<string, Record<XpSource, number>>();
-  const add = (id: string, source: XpSource, xp: number) => {
-    if (!input.visible.has(id) || !xp) return;
-    const s = sources.get(id) ?? emptySources();
-    s[source] += xp;
-    sources.set(id, s);
-  };
+}
 
+interface XpEvent {
+  id: string;
+  at: string;
+  source: XpSource;
+  xp: number;
+}
+
+/** Cada ganho de XP com a data em que aconteceu (o root e os ganhos zerados ficam de fora). */
+function xpEvents(input: LevelInput): XpEvent[] {
+  const out: XpEvent[] = [];
+  const add = (id: string | null, at: string, source: XpSource, xp: number) => {
+    if (id && xp && input.visible.has(id)) out.push({ id, at, source, xp });
+  };
+  // Em ordem, para o "primeiro deck jogado" cair na partida certa
+  const parts = [...input.parts].sort((a, b) => a.played_at.localeCompare(b.played_at) || a.match_id.localeCompare(b.match_id));
   const decks = new Set<string>();
-  for (const p of input.parts) {
-    add(p.pilot_id, "partidas", XP.match);
-    if (p.is_winner) add(p.pilot_id, "vitorias", XP.win);
-    if (p.eliminated_by && !p.is_winner && isKill(p.elimination_reason)) add(p.eliminated_by, "abates", XP.kill);
+  for (const p of parts) {
+    add(p.pilot_id, p.played_at, "partidas", XP.match);
+    if (p.is_winner) add(p.pilot_id, p.played_at, "vitorias", XP.win);
+    if (!p.is_winner && isKill(p.elimination_reason)) add(p.eliminated_by, p.played_at, "abates", XP.kill);
     const key = `${p.pilot_id}:${p.deck_id}`;
     if (!decks.has(key)) {
       decks.add(key);
-      add(p.pilot_id, "decks", XP.deck);
+      add(p.pilot_id, p.played_at, "decks", XP.deck);
     }
   }
-  for (const a of input.achievements) add(a.user_id, "conquistas", achievementXp(a.achievement_id));
+  for (const a of input.achievements) add(a.user_id, a.unlocked_at, "conquistas", achievementXp(a.achievement_id));
   const seasonById = new Map(input.seasons.map((s) => [s.id, s]));
   for (const u of input.seasonUnlocks)
-    add(u.user_id, "temporadas", seasonKeyXp(seasonById.get(u.season_id), u.achievement_key));
+    add(u.user_id, u.unlocked_at, "temporadas", seasonKeyXp(seasonById.get(u.season_id), u.achievement_key));
+  return out;
+}
 
+/** XP e faixa de cada pessoa visível (quem não tem XP entra com zero). */
+export function computeLevels(input: LevelInput): Map<string, Level> {
+  const sources = new Map<string, Record<XpSource, number>>();
+  for (const e of xpEvents(input)) {
+    const s = sources.get(e.id) ?? emptySources();
+    s[e.source] += e.xp;
+    sources.set(e.id, s);
+  }
   const out = new Map<string, Level>();
   for (const id of input.visible) {
     const bySource = sources.get(id) ?? emptySources();
     const xp = Object.values(bySource).reduce((a, b) => a + b, 0);
     out.set(id, { xp, bySource, tier: tierOf(xp) });
+  }
+  return out;
+}
+
+export interface Promotion {
+  user_id: string;
+  /** Índice em TIERS (1 = Conjurador … 4 = Planinauta; a faixa inicial não conta). */
+  tier: number;
+  reached_at: string;
+}
+
+/** Quando cada pessoa cruzou o mínimo de cada faixa, refazendo o XP em ordem cronológica. */
+export function computePromotions(input: LevelInput): Promotion[] {
+  const events = xpEvents(input).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const total = new Map<string, number>();
+  const reached = new Map<string, number>();
+  const out: Promotion[] = [];
+  for (const e of events) {
+    const xp = (total.get(e.id) ?? 0) + e.xp;
+    total.set(e.id, xp);
+    const tier = tierOf(xp).index;
+    for (let t = (reached.get(e.id) ?? 0) + 1; t <= tier; t++) out.push({ user_id: e.id, tier: t, reached_at: e.at });
+    if (tier > (reached.get(e.id) ?? 0)) reached.set(e.id, tier);
   }
   return out;
 }

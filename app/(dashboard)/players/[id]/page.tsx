@@ -11,7 +11,7 @@ import { Score } from "@/components/duel-ui";
 import { PlayerTitle } from "@/components/player-title";
 import { LevelBadge } from "@/components/level-badge";
 import { LevelCard } from "@/components/level-card";
-import { getLevels } from "@/lib/level-data";
+import { getLevels, loadPromotions } from "@/lib/level-data";
 import { SeasonAchievementIcon } from "@/components/season-badge";
 import { seasonLabel, themeColor, titleFor } from "@/lib/seasons";
 import { loadSeasons } from "@/lib/seasons-data";
@@ -68,6 +68,7 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
     seasons,
     seasonUnlocks,
     { levels },
+    promotions,
   ] = await Promise.all([
     supabase.from("player_stats").select("*").eq("user_id", id).single<PlayerStats>(),
     supabase
@@ -129,10 +130,15 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
         .range(from, to),
     ),
     getLevels(),
+    loadPromotions(supabase, id),
   ]);
   const level = levels.get(id);
   // Linha do tempo em ordem cronológica (entrou → primeira partida → primeira vitória)
-  const timeline = milestones ? milestoneEvents([milestones]).reverse() : [];
+  const timeline = milestones
+    ? milestoneEvents([milestones], {
+        promotions: promotions.map((p) => ({ ...p, name: milestones.player_name })),
+      }).reverse()
+    : [];
   const needed = proxies.filter((p) => p.needed_qty > 0);
 
   // Decks de outros membros liberados para este jogador (ativos)
@@ -294,7 +300,7 @@ export default async function PlayerPage(props: PageProps<"/players/[id]">) {
         <CardContent>
           <MilestoneList>
             {timeline.map((e) => (
-              <MilestoneItem key={e.kind} event={e} showName={false} />
+              <MilestoneItem key={`${e.kind}-${e.tier ?? ""}`} event={e} showName={false} />
             ))}
           </MilestoneList>
           {!milestones?.first_match_id && (

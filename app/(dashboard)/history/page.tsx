@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import { MilestoneItem, MilestoneList } from "@/components/milestone-item";
 import { loadAchievements } from "@/lib/achievements";
+import { loadPromotions } from "@/lib/level-data";
 import { seasonStatus } from "@/lib/seasons";
 import { loadSeasons, loadSeasonUnlocks } from "@/lib/seasons-data";
 import { requireUser } from "@/lib/auth";
@@ -14,12 +15,13 @@ export const metadata: Metadata = { title: "Histórico" };
 
 export default async function HistoryPage() {
   const { supabase } = await requireUser();
-  const [{ data }, achievements, seasons, seasonUnlocks, { data: users }] = await Promise.all([
+  const [{ data }, achievements, seasons, seasonUnlocks, { data: users }, promotions] = await Promise.all([
     supabase.from("player_milestones").select("*").returns<PlayerMilestones[]>(),
     loadAchievements(supabase),
     loadSeasons(supabase),
     loadSeasonUnlocks(supabase),
     supabase.from("users").select("id, name, role"),
+    loadPromotions(supabase),
   ]);
   const rows = data ?? [];
   // Temporadas já iniciadas, com quem levou a Coroa e a Lenda (o root não aparece)
@@ -31,6 +33,7 @@ export default async function HistoryPage() {
   const events = milestoneEvents(rows, {
     releases: true,
     achievements,
+    promotions: promotions.flatMap((p) => (nameOf.has(p.user_id) ? [{ ...p, name: nameOf.get(p.user_id)! }] : [])),
     seasons: seasons
       .filter((s) => seasonStatus(s) !== "upcoming")
       .map((s) => ({
@@ -65,7 +68,7 @@ export default async function HistoryPage() {
         banner="historico"
         eyebrow="Crônicas"
         title="Histórico do grupo"
-        description="Quando cada membro entrou, a primeira partida, a primeira vitória, as conquistas raras e míticas (partidas aprovadas) e as versões do Mesão."
+        description="Quando cada membro entrou, a primeira partida, a primeira vitória, as subidas de faixa de nível, as conquistas raras e míticas (partidas aprovadas) e as versões do Mesão."
       />
 
       <div className="grid grid-cols-3 gap-3">
@@ -99,7 +102,7 @@ export default async function HistoryPage() {
             <CardContent>
               <MilestoneList>
                 {m.events.map((e) => (
-                  <MilestoneItem key={`${e.kind}-${e.userId}-${e.release?.version ?? e.achievementId ?? `${e.season?.number}-${e.season?.phase}`}`} event={e} />
+                  <MilestoneItem key={`${e.kind}-${e.userId}-${e.release?.version ?? e.achievementId ?? e.tier ?? `${e.season?.number}-${e.season?.phase}`}`} event={e} />
                 ))}
               </MilestoneList>
             </CardContent>

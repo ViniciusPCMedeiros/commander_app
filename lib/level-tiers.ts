@@ -30,6 +30,9 @@ export const TIERS: { steps: [number, number, number]; name: string; icon: Lucid
   { steps: [3500, 4750, 6000], name: "Planinauta", icon: PlaneswalkerSpark, color: "text-orange-400" },
 ];
 
+/** Faixa e divisão de cada pessoa ([faixa, divisão]), para o símbolo ao lado dos nomes. */
+export type LevelMap = Record<string, [tier: number, division: number]>;
+
 export const DIVISIONS = ["Iniciante", "Adepto", "Mestre"] as const;
 
 export const tierLabel = (index: number, division: number) => `${TIERS[index].name} ${DIVISIONS[division]}`;
