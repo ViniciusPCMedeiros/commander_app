@@ -17,7 +17,6 @@ export interface Release {
 export const CHANGELOG: Release[] = [
   {
     version: "1.4.2",
-    // Data provisória: acertar no dia do deploy
     date: "2026-12-07T11:17:00-03:00",
     title: "Ajuste de conquistas e faixas",
     changes: [
