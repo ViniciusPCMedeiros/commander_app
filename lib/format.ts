@@ -24,6 +24,13 @@ export function formatPct(value: number | string | null | undefined): string {
   return `${Number(value ?? 0).toFixed(1).replace(".", ",")}%`;
 }
 
+const pointsFmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+
+/** Pontos do ranking: inteiros sem casa decimal, meio ponto como "1,5". */
+export function formatPoints(value: number): string {
+  return pointsFmt.format(value);
+}
+
 export function initials(name: string): string {
   return name
     .split(/\s+/)

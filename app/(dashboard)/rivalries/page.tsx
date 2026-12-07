@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlayerLevel } from "@/components/player-level";
-import { Flame } from "lucide-react";
+import { Flame, MoveHorizontal } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth";
@@ -122,7 +122,13 @@ export default async function RivalriesPage(props: PageProps<"/rivalries">) {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              {/* Com muita gente o quadro não cabe: avisa que dá para rolar para o lado */}
+              {r.players.length > 10 && (
+                <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MoveHorizontal className="size-3.5" /> Role o quadro para o lado para ver os {r.players.length} jogadores.
+                </p>
+              )}
+              <div className="overflow-x-auto pb-2">
                 <table className="border-separate border-spacing-1 text-sm">
                   <thead>
                     <tr>

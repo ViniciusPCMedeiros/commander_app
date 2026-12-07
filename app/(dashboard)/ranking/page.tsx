@@ -13,7 +13,7 @@ import { PlayerTitle } from "@/components/player-title";
 import { requireUser } from "@/lib/auth";
 import { rankingSeason, seasonLabel, seasonStatus } from "@/lib/seasons";
 import { loadSeasons } from "@/lib/seasons-data";
-import { formatDate, formatDay, formatPct, initials } from "@/lib/format";
+import { formatDate, formatDay, formatPct, formatPoints, initials } from "@/lib/format";
 import {
   loadRanking,
   MIN_GAMES_FOR_WINRATE,
@@ -215,13 +215,13 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                   r.points > 0 ? "font-semibold text-emerald-400" : r.points < 0 ? "font-semibold text-rose-400" : "text-muted-foreground",
                 )}
               >
-                {r.points > 0 ? `+${r.points}` : r.points < 0 ? r.points : "0 (conta como abate)"}
+                {r.text ?? (r.points > 0 ? `+${formatPoints(r.points)}` : r.points < 0 ? formatPoints(r.points) : "0 (conta como abate)")}
               </span>
             </div>
           ))}
         </div>
         <p className="pt-2 pb-1 text-xs text-muted-foreground">
-          ⚔ abates · ☠ mortes (partidas em que foi eliminado). Abate é de quem foi marcado em “eliminado por”. Conceder ou “Outro” não tira pontos. Empate em pontos: mais
+          ⚔ abates · ☠ mortes (partidas em que foi eliminado). Abate é de quem foi marcado em “eliminado por”; quem venceu a partida não soma pontos pelos abates dela, mas eles continuam contando. Conceder não tira pontos. Empate em pontos: mais
           vitórias, depois mais abates.
         </p>
       </details>
@@ -261,7 +261,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                     </div>
                     <PlayerTitle title={p.title} className="max-w-full" />
                     <div className="text-xs text-muted-foreground tabular-nums">
-                      {sort === "points" && <span className="font-semibold text-foreground">{p.points} pts · </span>}
+                      {sort === "points" && <span className="font-semibold text-foreground">{formatPoints(p.points)} pts · </span>}
                       {p.wins}V / {p.games}J · {formatPct(p.winrate)}
                     </div>
                   </Card>
@@ -364,7 +364,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                           <WinRate value={d.winrate} games={d.games} sort={sort} />
                         </TableCell>
                         <TableCell className={cn("text-right tabular-nums", sort === "points" && "font-semibold")}>
-                          {d.points}
+                          {formatPoints(d.points)}
                         </TableCell>
                         <TableCell className="hidden text-right tabular-nums md:table-cell">{d.kills}</TableCell>
                         <TableCell className="hidden text-right tabular-nums sm:table-cell">{d.pilots}</TableCell>
@@ -415,7 +415,7 @@ export default async function RankingPage(props: PageProps<"/ranking">) {
                           <WinRate value={c.winrate} games={c.games} sort={sort} />
                         </TableCell>
                         <TableCell className={cn("text-right tabular-nums", sort === "points" && "font-semibold")}>
-                          {c.points}
+                          {formatPoints(c.points)}
                         </TableCell>
                         <TableCell className="hidden text-right tabular-nums md:table-cell">{c.kills}</TableCell>
                         <TableCell className="hidden text-right tabular-nums sm:table-cell">{c.decks}</TableCell>

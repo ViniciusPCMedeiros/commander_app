@@ -12,7 +12,7 @@ import { PlayerLevel } from "@/components/player-level";
 import { SeasonAchievementIcon } from "@/components/season-badge";
 import { RARITY_LABEL } from "@/lib/achievements";
 import { requireUser } from "@/lib/auth";
-import { formatDate, formatDateTime, initials } from "@/lib/format";
+import { formatDate, formatDateTime, formatPoints, initials } from "@/lib/format";
 import { loadRanking, sortRows } from "@/lib/ranking";
 import { isRoot } from "@/lib/roles";
 import { closeDeadline, seasonLabel, seasonStatus, themeColor, titleFor, type Season } from "@/lib/seasons";
@@ -212,7 +212,7 @@ export default async function SeasonsPage(props: PageProps<"/seasons">) {
                   <span className="truncate font-medium">{p.name}</span>
                   <PlayerLevel id={p.id} />
                 </span>
-                <span className="font-semibold text-primary tabular-nums">{p.points} pts</span>
+                <span className="font-semibold text-primary tabular-nums">{formatPoints(p.points)} pts</span>
               </Link>
             ))}
             {ranking && (

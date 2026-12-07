@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ColorPips } from "@/components/color-pips";
 import { MatchCard } from "@/components/match-card";
 import { loadMatchChips } from "@/lib/match-chips";
+import { loadDeckCardInfo } from "@/lib/deck-card-info";
 import { requireUser } from "@/lib/auth";
 import { isRoot } from "@/lib/roles";
 import { commanderLabel, formatPct } from "@/lib/format";
@@ -17,7 +18,7 @@ import { MATCH_SELECT } from "@/lib/newspaper";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import type { CollectionStatus, DeckCard, DeckStats, MatchWithParticipants } from "@/lib/types";
 import { AccessPanel } from "./access-panel";
-import { DeckCardList } from "./deck-card-list";
+import { DeckCardList, MarkProxiesButton } from "./deck-card-list";
 import { DeckOwnerActions } from "./deck-owner-actions";
 import { PageHeader } from "@/components/page-header";
 
@@ -50,13 +51,16 @@ export default async function DeckPage(props: PageProps<"/decks/[id]">) {
     supabase.from("users").select("id, name").order("name"),
   ]);
 
-  const { data: matches } = await supabase
-    .from("matches")
-    .select(`${MATCH_SELECT}, this_deck:match_participants!inner ( deck_id )`)
-    .eq("this_deck.deck_id", id)
-    .order("played_at", { ascending: false })
-    .limit(6)
-    .returns<MatchWithParticipants[]>();
+  const [{ data: matches }, info] = await Promise.all([
+    supabase
+      .from("matches")
+      .select(`${MATCH_SELECT}, this_deck:match_participants!inner ( deck_id )`)
+      .eq("this_deck.deck_id", id)
+      .order("played_at", { ascending: false })
+      .limit(6)
+      .returns<MatchWithParticipants[]>(),
+    loadDeckCardInfo((cards ?? []).map((c) => c.card_name)),
+  ]);
 
   const byName = new Map(collection.map((c) => [front(c.card_name), c]));
   const mainCards = (cards ?? []).filter((c) => !c.is_commander);
@@ -132,85 +136,97 @@ export default async function DeckPage(props: PageProps<"/decks/[id]">) {
         ))}
       </div>
 
-      <AccessPanel
-        deckId={id}
-        ownerId={deck.owner_id}
-        ownerName={deck.owner_name}
-        allowed={(permissions ?? []).map((p) => ({ user_id: p.user_id, name: p.user?.name ?? "?" }))}
-        players={players ?? []}
-        canManage={canEdit}
-        currentUserId={profile.id}
-      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {/* No celular o checklist vem antes da lista; em telas largas fica na coluna da direita */}
+        <div className="space-y-6 lg:order-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardCheck className="size-5" /> Checklist pré-jogo
+              </CardTitle>
+              <CardDescription>A lista do deck cruzada com a coleção física de {deck.owner_name}.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {mainCards.length === 0 && (
+                <p className="text-muted-foreground">Cadastre a lista de cartas para gerar o checklist.</p>
+              )}
+              {mainCards.length > 0 && rotating.length === 0 && missing.length === 0 && (
+                <Alert>
+                  <CheckCircle2 className="text-emerald-400" />
+                  <AlertTitle>Tudo certo!</AlertTitle>
+                  <AlertDescription>Todas as cartas físicas estão na coleção e nenhuma é dividida com outro deck.</AlertDescription>
+                </Alert>
+              )}
+              {missing.length > 0 && (
+                <Alert className="border-violet-500/40 bg-violet-500/5">
+                  <PackageX className="text-violet-300" />
+                  <AlertTitle>
+                    {missing.length} fora da coleção
+                  </AlertTitle>
+                  <AlertDescription>
+                    <p>
+                      {missing
+                        .slice(0, 12)
+                        .map((c) => c.card_name)
+                        .join(", ")}
+                      {missing.length > 12 && ` e mais ${missing.length - 12}`}.
+                    </p>
+                    {canEdit && <MarkProxiesButton deckId={id} ids={missing.map((c) => c.id)} />}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {rotating.length > 0 && (
+                <Alert className="border-amber-500/40 bg-amber-500/5">
+                  <AlertTriangle className="text-amber-400" />
+                  <AlertTitle>{rotating.length} dividida(s) com outros decks</AlertTitle>
+                  <AlertDescription>
+                    <p>Há menos cópias do que decks que as usam: confira se estão neste antes de jogar.</p>
+                    <ul className="mt-1.5 space-y-0.5">
+                      {rotating.map(({ card, status }) => {
+                        const others = status!.used_in_decks.filter((name) => name !== deck.deck_name);
+                        return (
+                          <li key={card.id}>
+                            <strong className="text-foreground">{card.card_name}</strong>
+                            {others.length > 0 && <> · também em {others.join(", ")}</>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+              {proxies.length > 0 && (
+                <p className="flex items-start gap-2 text-muted-foreground">
+                  <ScanLine className="mt-0.5 size-4 shrink-0 text-violet-400" />
+                  <span>
+                    {proxies.length} proxy(s), que não contam como cópias da coleção:{" "}
+                    {proxies.map((c) => c.card_name).join(", ")}.
+                  </span>
+                </p>
+              )}
+            </CardContent>
+          </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ClipboardCheck className="size-5" /> Checklist pré-jogo
-            </CardTitle>
-            <CardDescription>Cruza a lista do deck com a coleção física de {deck.owner_name}.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {mainCards.length === 0 && (
-              <p className="text-sm text-muted-foreground">Cadastre a lista de cartas para gerar o checklist.</p>
-            )}
-            {mainCards.length > 0 && rotating.length === 0 && missing.length === 0 && (
-              <Alert>
-                <CheckCircle2 className="text-emerald-400" />
-                <AlertTitle>Tudo certo!</AlertTitle>
-                <AlertDescription>Nenhuma carta física compartilhada com outro deck.</AlertDescription>
-              </Alert>
-            )}
-            {proxies.length > 0 && (
-              <Alert className="border-violet-500/40 bg-violet-500/5">
-                <ScanLine className="text-violet-400" />
-                <AlertTitle>{proxies.length} proxy(s) neste deck</AlertTitle>
-                <AlertDescription>
-                  {proxies.map((c) => c.card_name).join(", ")}. Não contam como cópias físicas da coleção.
-                </AlertDescription>
-              </Alert>
-            )}
-            {rotating.length > 0 && (
-              <Alert className="border-amber-500/40 bg-amber-500/5">
-                <AlertTriangle className="text-amber-400" />
-                <AlertTitle>{rotating.length} carta(s) rotacionada(s) entre decks</AlertTitle>
-                <AlertDescription>
-                  <ul className="mt-2 space-y-1">
-                    {rotating.map(({ card, status }) => (
-                      <li key={card.id}>
-                        <strong>{card.card_name}</strong> — {status!.owned_qty} cópia(s) para {status!.in_decks_count} uso(s):{" "}
-                        {status!.used_in_decks.join(", ")}. Confira se está neste deck!
-                      </li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-            {missing.length > 0 && (
-              <Alert>
-                <PackageX />
-                <AlertTitle>{missing.length} carta(s) fora da coleção cadastrada</AlertTitle>
-                <AlertDescription>
-                  {missing
-                    .slice(0, 20)
-                    .map((c) => c.card_name)
-                    .join(", ")}
-                  {missing.length > 20 && "…"}
-                </AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
+          <AccessPanel
+            deckId={id}
+            ownerId={deck.owner_id}
+            ownerName={deck.owner_name}
+            allowed={(permissions ?? []).map((p) => ({ user_id: p.user_id, name: p.user?.name ?? "?" }))}
+            players={players ?? []}
+            canManage={canEdit}
+            currentUserId={profile.id}
+          />
+        </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Lista ({(cards ?? []).reduce((s, c) => s + c.quantity, 0)} cartas)</CardTitle>
-            {canEdit && <CardDescription>Toque em “proxy” para marcar as cartas que não são originais.</CardDescription>}
-          </CardHeader>
-          <CardContent>
-            <DeckCardList cards={cards ?? []} rotatingIds={rotating.map((r) => r.card.id)} canEdit={canEdit} />
-          </CardContent>
-        </Card>
+        <div className="min-w-0 lg:order-1">
+          <DeckCardList
+            cards={cards ?? []}
+            info={info}
+            rotatingIds={rotating.map((r) => r.card.id)}
+            missingIds={missing.map((c) => c.id)}
+            canEdit={canEdit}
+          />
+        </div>
       </div>
 
       <div className="space-y-3">

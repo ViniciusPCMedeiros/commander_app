@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateAICompletion } from "@/lib/ai";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPoints } from "@/lib/format";
 import { splitHeadline } from "@/lib/newspaper";
 import { loadRanking, sortRows } from "@/lib/ranking";
 import { RARITY_LABEL } from "@/lib/achievements";
@@ -61,7 +61,7 @@ function summaryToPrompt(s: Summary): string {
     "CLASSIFICAÇÃO FINAL (vitória +4; abate de 0 a +2 conforme o tipo; morte por conta própria −1):",
     ...s.standings.map(
       (p, i) =>
-        `- ${i + 1}º ${p.name}: ${p.points} pts (${p.wins}V, ${p.kills} abates, ${p.deaths} mortes em ${p.games} partidas)`,
+        `- ${i + 1}º ${p.name}: ${formatPoints(p.points)} pts (${p.wins}V, ${p.kills} abates, ${p.deaths} mortes em ${p.games} partidas)`,
     ),
     "",
     `Título Coroa (1º lugar) — "${titleFor(s.season, "coroa").label}": ${s.coroa.join(", ") || "ninguém"}.`,
@@ -120,7 +120,7 @@ function fallback(s: Summary): string {
     `A temporada **${seasonLabel(s.season)}** terminou depois de **${s.matches} partidas** (${formatDate(s.season.starts_at)} a ${formatDate(s.season.ends_at)}).`,
     "",
     "#### 📊 Classificação final",
-    ...s.standings.map((p, i) => `- ${i + 1}º ${p.name}: ${p.points} pts · ${p.wins}V · ⚔ ${p.kills} · ☠ ${p.deaths}`),
+    ...s.standings.map((p, i) => `- ${i + 1}º ${p.name}: ${formatPoints(p.points)} pts · ${p.wins}V · ⚔ ${p.kills} · ☠ ${p.deaths}`),
     "",
     "#### ✨ Títulos",
     `- Coroa (“${titleFor(s.season, "coroa").label}”): ${s.coroa.join(", ") || "ninguém"}`,

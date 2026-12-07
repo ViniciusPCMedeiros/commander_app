@@ -15,12 +15,14 @@ import { loadSeasons } from "@/lib/seasons-data";
 import { cn } from "@/lib/utils";
 import { isAIConfigured } from "@/lib/ai";
 import { requireUser } from "@/lib/auth";
-import { commanderLabel, formatPct, initials } from "@/lib/format";
+import { commanderLabel, formatPct, formatPoints, initials } from "@/lib/format";
 import { MATCH_SELECT } from "@/lib/newspaper";
 import type { DeckStats, MatchWithParticipants, PlayerStats, WeeklyNewspaper } from "@/lib/types";
 import { NewspaperCard } from "./newspaper-card";
 import { RankPosition } from "@/components/rank-badges";
 import { PageHeader } from "@/components/page-header";
+
+const RANKING_TOP = 10;
 
 export default async function DashboardPage() {
   const { supabase, profile } = await requireUser();
@@ -29,12 +31,9 @@ export default async function DashboardPage() {
 
   // Com temporada, o ranking do painel é o da temporada (a pontuação recomeça a cada uma)
   const season = rankingSeason(await loadSeasons(supabase));
-  const seasonLoad = season
-    ? loadRanking(supabase, "all", { start: new Date(season.starts_at), end: new Date(season.ends_at) })
-    : null;
 
-  const [players, decks, approvedCount, pendingCount, activeDecks, newspaper, recent] = await Promise.all([
-    supabase.from("player_stats").select("*").returns<PlayerStats[]>(),
+  const [players, decks, approvedCount, pendingCount, activeDecks, newspaper, recent, rankingData] = await Promise.all([
+    supabase.from("player_stats").select("user_id").returns<Pick<PlayerStats, "user_id">[]>(),
     supabase
       .from("deck_stats")
       .select("*")
@@ -59,43 +58,19 @@ export default async function DashboardPage() {
       .order("played_at", { ascending: false })
       .limit(3)
       .returns<MatchWithParticipants[]>(),
+    loadRanking(supabase, "all", season ? { start: new Date(season.starts_at), end: new Date(season.ends_at) } : undefined),
   ]);
 
-  const allTime = players.data ?? [];
-  const ranking: {
-    id: string;
-    name: string;
-    avatar_url: string | null;
-    points: number | null;
-    wins: number;
-    games: number;
-    winrate: number;
-    borrowedWins: number;
-    borrowedGames: number;
-  }[] = seasonLoad
-    ? sortRows((await seasonLoad).players, "points")
-    : [...allTime]
-        .sort(
-          (a, b) =>
-            b.total_wins - a.total_wins ||
-            Number(b.overall_winrate) - Number(a.overall_winrate) ||
-            b.total_games - a.total_games,
-        )
-        .map((p) => ({
-          id: p.user_id,
-          name: p.player_name,
-          avatar_url: p.avatar_url,
-          points: null,
-          wins: p.total_wins,
-          games: p.total_games,
-          winrate: Number(p.overall_winrate),
-          borrowedWins: p.borrowed_deck_wins,
-          borrowedGames: p.borrowed_deck_games,
-        }));
+  // Mesma ordem da página Ranking (pontos; da temporada, se houver); aqui só o top 10, e a sua posição se estiver fora dele
+  const ranking = sortRows(rankingData.players, "points");
+  const myIndex = ranking.findIndex((p) => p.id === profile.id);
+  const rankingRows = ranking
+    .map((p, i) => ({ ...p, position: i + 1 }))
+    .filter((_, i) => i < RANKING_TOP || i === myIndex);
 
   const kpis = [
     { label: "Partidas validadas", value: approvedCount.count ?? 0, icon: Swords },
-    { label: "Jogadores", value: allTime.length, icon: Users },
+    { label: "Jogadores", value: players.data?.length ?? 0, icon: Users },
     { label: "Decks ativos", value: activeDecks.count ?? 0, icon: Crown },
     { label: "Aguardando moderação", value: pendingCount.count ?? 0, icon: Hourglass, href: "/matches?tab=queue" },
   ];
@@ -148,7 +123,7 @@ export default async function DashboardPage() {
               <CardDescription className="flex items-center justify-between gap-2">
                 {season
                   ? `${seasonLabel(season)}${{ active: "", upcoming: "", ended: " · encerrando", closed: " · resultado final" }[seasonStatus(season)]}. Somente partidas aprovadas.`
-                  : "Somente partidas aprovadas."}
+                  : "Por pontos, desde sempre."}
                 <Link href="/ranking" className="text-foreground hover:underline">
                   Ver ranking completo →
                 </Link>
@@ -160,25 +135,30 @@ export default async function DashboardPage() {
                   <TableRow>
                     <TableHead className="w-8">#</TableHead>
                     <TableHead>Jogador</TableHead>
-                    {season && <TableHead className="text-right">Pts</TableHead>}
+                    <TableHead className="text-right">Pts</TableHead>
                     <TableHead className="text-right">V</TableHead>
                     <TableHead className="text-right">J</TableHead>
-                    <TableHead className="text-right">Win%</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">Emprestado</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">Win%</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {season && ranking.length === 0 && (
+                  {rankingRows.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
-                        Nenhuma partida na temporada ainda: todo mundo começa do zero.
+                      <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                        {season ? "Nenhuma partida na temporada ainda: todo mundo começa do zero." : "Nenhuma partida aprovada ainda."}
                       </TableCell>
                     </TableRow>
                   )}
-                  {ranking.map((p, i) => (
-                    <TableRow key={p.id}>
+                  {rankingRows.map((p) => (
+                    <TableRow
+                      key={p.id}
+                      className={cn(
+                        p.id === profile.id && "bg-primary/5",
+                        p.position > RANKING_TOP && "border-t-2 border-dashed",
+                      )}
+                    >
                       <TableCell>
-                        <RankPosition position={i + 1} className="text-lg" />
+                        <RankPosition position={p.position} className="text-lg" />
                       </TableCell>
                       <TableCell>
                         <Link href={`/players/${p.id}`} className="flex items-center gap-2 hover:underline">
@@ -190,14 +170,11 @@ export default async function DashboardPage() {
                           <PlayerLevel id={p.id} />
                         </Link>
                       </TableCell>
-                      {season && (
-                        <TableCell className="text-right font-semibold text-primary tabular-nums">{p.points}</TableCell>
-                      )}
-                      <TableCell className={cn("text-right tabular-nums", !season && "font-semibold")}>{p.wins}</TableCell>
+                      <TableCell className="text-right font-semibold text-primary tabular-nums">{formatPoints(p.points)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{p.wins}</TableCell>
                       <TableCell className="text-right tabular-nums">{p.games}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatPct(p.winrate)}</TableCell>
                       <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
-                        {p.borrowedWins}/{p.borrowedGames}
+                        {formatPct(p.winrate)}
                       </TableCell>
                     </TableRow>
                   ))}

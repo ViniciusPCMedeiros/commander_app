@@ -1,10 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateAICompletion } from "@/lib/ai";
-import { commanderLabel, formatDate, formatPct, HIDDEN_PLAYER } from "@/lib/format";
+import { commanderLabel, formatDate, formatPct, formatPoints, HIDDEN_PLAYER } from "@/lib/format";
 import { lastCompletedWeek } from "@/lib/newspaper";
 import { loadRanking, sortRows } from "@/lib/ranking";
-import { scoreMatch } from "@/lib/scoring";
+import { SCORING_SUMMARY, scoreMatch } from "@/lib/scoring";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import type { PlayerStats } from "@/lib/types";
 import { ACHIEVEMENT_BY_ID, ACHIEVEMENTS, loadAchievements, RARITY_LABEL } from "@/lib/achievements";
@@ -112,7 +112,7 @@ async function buildPlayerDossier(supabase: SupabaseClient, userId: string) {
       const pts = ps.reduce((s, p) => s + myScore(p).points, 0);
       return {
         games: ps.length,
-        line: `- ${deckName(deckId)} (${commanderLabel(ps[0].commander_snapshot)}, ${owner}): ${ps.length}J, ${ps.filter((p) => p.is_winner).length}V, ${k} abate(s), ${pts} pts`,
+        line: `- ${deckName(deckId)} (${commanderLabel(ps[0].commander_snapshot)}, ${owner}): ${ps.length}J, ${ps.filter((p) => p.is_winner).length}V, ${k} abate(s), ${formatPoints(pts)} pts`,
       };
     })
     .sort((a, b) => b.games - a.games)
@@ -149,7 +149,7 @@ async function buildPlayerDossier(supabase: SupabaseClient, userId: string) {
     `JOGADOR: ${stats.player_name}`,
     `Grupo: ${players.length} jogadores com partidas, ${ranking.matches} partidas aprovadas no total.`,
     me
-      ? `Ranking por pontos: ${pos + 1}º de ${players.length}, com ${me.points} pts (média do grupo: ${fmt(avg((r) => r.points))} pts). Regra: vitória +4; abate de 0 a +2 conforme o tipo (combo conta como abate, mas não pontua); morte por conta própria −1.`
+      ? `Ranking por pontos: ${pos + 1}º de ${players.length}, com ${formatPoints(me.points)} pts (média do grupo: ${fmt(avg((r) => r.points))} pts). Regra: ${SCORING_SUMMARY}.`
       : "Ainda fora do ranking (sem partidas aprovadas).",
     `Partidas: ${stats.total_games}; vitórias: ${stats.total_wins} (${formatPct(stats.overall_winrate)}; taxa geral do grupo: ${formatPct(groupWinrate)}).`,
     me
@@ -242,7 +242,7 @@ export async function generatePlayerInsight(supabase: SupabaseClient, userId: st
       "",
       `Com ${stats.total_games} partidas e ${formatPct(stats.overall_winrate)} de vitórias, ${stats.player_name} mostra ${style}.`,
       "",
-      ...(me ? [`- **Pontos:** ${me.points} · ⚔ ${me.kills} abate(s) · ☠ ${me.deaths} morte(s)`] : []),
+      ...(me ? [`- **Pontos:** ${formatPoints(me.points)} · ⚔ ${me.kills} abate(s) · ☠ ${me.deaths} morte(s)`] : []),
       `- **Comandante favorito:** ${commanders[0]?.[0] ?? "-"}`,
       `- **Cor predominante:** ${colors[0] ? (COLOR_NAMES[colors[0][0]] ?? colors[0][0]) : "Incolor"}`,
       `- **Calcanhar de Aquiles:** costuma cair por ${deathTypes[0]?.[0]?.toLowerCase() ?? "nada ainda"}`,

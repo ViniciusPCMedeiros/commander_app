@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { AlertTriangle, ClipboardPaste, Crown, Loader2, Minus, Plus, Search, X } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, Crown, Loader2, Minus, PackageX, Plus, ScanLine, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,46 +19,46 @@ import {
 import { Input } from "@/components/ui/input";
 import { CardListTextarea } from "@/components/card-list-textarea";
 import { ScryfallSearch } from "@/components/scryfall-search";
-import { addDeckCard, removeDeckCard, replaceDecklist, setCardProxy, setDeckCardQuantity } from "@/lib/actions/decks";
+import {
+  addDeckCard,
+  removeDeckCard,
+  replaceDecklist,
+  setCardProxy,
+  setDeckCardQuantity,
+  setDeckCardsProxy,
+} from "@/lib/actions/decks";
 import type { DeckCardInfo } from "@/lib/deck-card-info";
+import { deckCardKey as key, groupDeckCards } from "@/lib/deck-groups";
 import { PROXY_MARKER } from "@/lib/scryfall";
 import type { DeckCard } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const DECK_SIZE = 100;
 
-/** Ordem dos grupos (como no Moxfield): o primeiro tipo que bater na face frontal decide. */
-const GROUPS = [
-  { type: "Creature", label: "Criaturas" },
-  { type: "Planeswalker", label: "Planeswalkers" },
-  { type: "Battle", label: "Batalhas" },
-  { type: "Instant", label: "Instantâneas" },
-  { type: "Sorcery", label: "Feitiços" },
-  { type: "Artifact", label: "Artefatos" },
-  { type: "Enchantment", label: "Encantamentos" },
-  { type: "Land", label: "Terrenos" },
-] as const;
-
-const key = (name: string) => name.split(" // ")[0].trim().toLowerCase();
-
 type Change =
   | { kind: "qty"; id: string; quantity: number }
   | { kind: "remove"; id: string }
-  | { kind: "proxy"; id: string; is_proxy: boolean };
+  | { kind: "proxy"; ids: string[]; is_proxy: boolean };
 
 export function DeckListEditor({
   deckId,
   cards,
   info,
   deckColors,
+  owned,
+  ownerName,
 }: {
   deckId: string;
   cards: DeckCard[];
   info: Record<string, DeckCardInfo>;
   deckColors: string[];
+  /** Cartas deste deck que existem na coleção do dono (chave da face frontal). */
+  owned: string[];
+  ownerName: string;
 }) {
   const [, startTransition] = useTransition();
   const [adding, setAdding] = useState(false);
+  const [addAsProxy, setAddAsProxy] = useState(false);
   const [addQuery, setAddQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
@@ -66,9 +66,9 @@ export function DeckListEditor({
   const [list, apply] = useOptimistic(cards, (state, c: Change) =>
     c.kind === "remove"
       ? state.filter((x) => x.id !== c.id)
-      : state.map((x) =>
-          x.id !== c.id ? x : c.kind === "qty" ? { ...x, quantity: c.quantity } : { ...x, is_proxy: c.is_proxy },
-        ),
+      : c.kind === "proxy"
+        ? state.map((x) => (c.ids.includes(x.id) ? { ...x, is_proxy: c.is_proxy } : x))
+        : state.map((x) => (x.id === c.id ? { ...x, quantity: c.quantity } : x)),
   );
 
   const change = (c: Change, action: () => Promise<{ error?: string }>) =>
@@ -82,10 +82,10 @@ export function DeckListEditor({
     setAddQuery("");
     setAdding(true);
     startTransition(async () => {
-      const res = await addDeckCard(deckId, name);
+      const res = await addDeckCard(deckId, name, 1, addAsProxy);
       setAdding(false);
       if (res.error) toast.error(res.error);
-      else toast.success(`+1 ${res.name}`);
+      else toast.success(`+1 ${res.name}${addAsProxy ? " (proxy)" : ""}`);
     });
   };
 
@@ -98,32 +98,34 @@ export function DeckListEditor({
     return !!ci && ci.some((x) => !deckColors.includes(x));
   };
   const notSingleton = (c: DeckCard) => c.quantity > 1 && info[key(c.card_name)] && !info[key(c.card_name)].any_number;
+  const ownedSet = useMemo(() => new Set(owned), [owned]);
+  // Fora da coleção do dono e ainda não marcadas como proxy: candidatas a proxy
+  const missing = main.filter((c) => !c.is_proxy && !ownedSet.has(key(c.card_name)));
+  const markMissing = () => {
+    const ids = missing.map((c) => c.id);
+    change({ kind: "proxy", ids, is_proxy: true }, async () => {
+      const res = await setDeckCardsProxy(deckId, ids, true);
+      if (!res.error) toast.success(`${res.count} carta(s) marcada(s) como proxy`);
+      return res;
+    });
+  };
   const offColorCount = main.filter(offColor).length;
   const repeatedCount = main.filter(notSingleton).length;
 
   const groups = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    const visible = main.filter((c) => !q || c.card_name.toLowerCase().includes(q));
-    const byGroup = new Map<string, DeckCard[]>();
-    for (const c of visible) {
-      const type = (info[key(c.card_name)]?.type_line ?? "").split(" // ")[0];
-      const label = GROUPS.find((g) => type.includes(g.type))?.label ?? "Outras";
-      byGroup.set(label, [...(byGroup.get(label) ?? []), c]);
-    }
-    const cmc = (c: DeckCard) => info[key(c.card_name)]?.cmc ?? 0;
-    return [...GROUPS.map((g) => g.label), "Outras"]
-      .filter((label) => byGroup.has(label))
-      .map((label) => ({
-        label,
-        cards: byGroup.get(label)!.sort((a, b) => cmc(a) - cmc(b) || a.card_name.localeCompare(b.card_name)),
-      }));
+    return groupDeckCards(
+      main.filter((c) => !q || c.card_name.toLowerCase().includes(q)),
+      info,
+    );
   }, [main, filter, info]);
 
   const previewInfo = preview ? info[key(preview)] : null;
   const listText = main.map((c) => `${c.quantity} ${c.card_name}${c.is_proxy ? ` ${PROXY_MARKER}` : ""}`).join("\n");
 
   return (
-    <Card>
+    // overflow-visible: o overflow-hidden padrão do Card impede a pré-visualização (sticky) de acompanhar a rolagem
+    <Card className="overflow-visible">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center justify-between gap-2">
           <span>Cartas</span>
@@ -157,14 +159,42 @@ export function DeckListEditor({
               value={addQuery}
               onChange={setAddQuery}
               onSelect={add}
-              placeholder="Adicionar carta ao deck…"
+              placeholder={addAsProxy ? "Adicionar proxy ao deck…" : "Adicionar carta ao deck…"}
             />
             {adding && (
               <Loader2 className="absolute top-1/2 right-9 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
             )}
           </div>
-          <PasteListDialog deckId={deckId} currentList={listText} />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={addAsProxy}
+              onClick={() => setAddAsProxy((v) => !v)}
+              title="As cartas adicionadas pela busca entram já marcadas como proxy"
+              className={cn(
+                "flex-1 sm:flex-none",
+                addAsProxy && "border-violet-500/60 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25",
+              )}
+            >
+              <ScanLine /> Como proxy
+            </Button>
+            <PasteListDialog deckId={deckId} currentList={listText} />
+          </div>
         </div>
+
+        {missing.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-lg border border-violet-500/40 bg-violet-500/5 px-3 py-2 text-sm sm:flex-row sm:items-center">
+            <PackageX className="hidden size-4 shrink-0 text-violet-300 sm:block" />
+            <span className="flex-1">
+              {missing.length === 1 ? "1 carta não está" : `${missing.length} cartas não estão`} na coleção de{" "}
+              {ownerName}. Se são proxies, marque todas de uma vez.
+            </span>
+            <Button size="sm" variant="outline" className="border-violet-500/50" onClick={markMissing}>
+              <ScanLine /> Marcar {missing.length === 1 ? "como proxy" : `as ${missing.length} como proxy`}
+            </Button>
+          </div>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-[1fr_15rem]">
           <div className="min-w-0 space-y-4">
@@ -225,6 +255,11 @@ export function DeckListEditor({
                       <span className={cn("min-w-0 truncate", c.is_proxy && "text-muted-foreground")}>
                         {c.card_name}
                       </span>
+                      {!c.is_proxy && !ownedSet.has(key(c.card_name)) && (
+                        <span title={`Não está na coleção de ${ownerName}`}>
+                          <PackageX className="size-3.5 shrink-0 text-violet-300/70" aria-label="Fora da coleção" />
+                        </span>
+                      )}
                       {offColor(c) && (
                         <span title="Fora da identidade de cor do comandante">
                           <AlertTriangle
@@ -275,7 +310,7 @@ export function DeckListEditor({
                         <button
                           type="button"
                           onClick={() =>
-                            change({ kind: "proxy", id: c.id, is_proxy: !c.is_proxy }, () =>
+                            change({ kind: "proxy", ids: [c.id], is_proxy: !c.is_proxy }, () =>
                               setCardProxy(c.id, !c.is_proxy),
                             )
                           }
