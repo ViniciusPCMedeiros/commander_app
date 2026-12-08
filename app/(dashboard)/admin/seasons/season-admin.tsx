@@ -17,11 +17,13 @@ import {
   deleteBaseAchievement,
   endSeasonNow,
   launchSeason,
+  setBaseDisabled,
   themeForRelaunch,
   updateSeasonEnd,
   type ThemeInput,
 } from "@/lib/actions/seasons";
 import {
+  activeBase,
   BASE_SEASON_ACHIEVEMENTS,
   CLOSE_GRACE_DAYS,
   freezeAchievements,
@@ -65,6 +67,7 @@ export function SeasonAdmin({
   seasons,
   themes,
   customBase,
+  disabledBase,
   banners,
   defaultStartIso,
 }: {
@@ -72,6 +75,8 @@ export function SeasonAdmin({
   defaultStartIso: string;
   themes: ThemeSummary[];
   customBase: { id: string; definition: SeasonAchievementInput }[];
+  /** Chaves das conquistas base do código que o root tirou. */
+  disabledBase: string[];
   banners: string[];
 }) {
   const router = useRouter();
@@ -107,12 +112,12 @@ export function SeasonAdmin({
     const e = new Date(fromLocal(endsAt));
     if (!theme || Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e <= s) return [];
     return freezeAchievements(
-      [...BASE_SEASON_ACHIEVEMENTS, ...customBase.map((b) => b.definition)],
+      [...activeBase(disabledBase), ...customBase.map((b) => b.definition)],
       theme.achievements,
       s,
       e,
     );
-  }, [theme, startsAt, endsAt, customBase]);
+  }, [theme, startsAt, endsAt, customBase, disabledBase]);
 
   // Temas e base
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -127,6 +132,8 @@ export function SeasonAdmin({
       document.getElementById("lancar")?.scrollIntoView({ behavior: "smooth" });
     });
   const [newBase, setNewBase] = useState<SeasonAchievementInput | null>(null);
+  // Lista base do código com os números de 13 semanas (as removidas aparecem à parte)
+  const codeBase = freezeAchievements(BASE_SEASON_ACHIEVEMENTS, [], new Date(0), new Date(13 * 7 * 86_400_000));
   const [endEdit, setEndEdit] = useState<Record<string, string>>({});
 
   return (
@@ -391,25 +398,63 @@ export function SeasonAdmin({
           <CardTitle>Conquistas base</CardTitle>
           <CardDescription>
             Entram em toda temporada. Os números abaixo são para 13 semanas; em temporadas mais curtas ou longas, os
-            marcados com ≈ se ajustam. Conquistas base novas valem a partir da próxima temporada lançada.
+            marcados com ≈ se ajustam. Criar ou remover uma conquista base vale a partir da próxima temporada lançada.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            {freezeAchievements(BASE_SEASON_ACHIEVEMENTS, [], new Date(0), new Date(13 * 7 * 86_400_000)).map((a, i) => {
-              const Icon = SEASON_ICONS[a.icon] ?? SEASON_ICONS.star;
-              return (
-                <div key={a.key} className="flex items-start gap-2">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                  <span>
-                    <span className="font-medium">{a.name}</span>
-                    {BASE_SEASON_ACHIEVEMENTS[i].scale && <span className="text-xs text-muted-foreground"> ≈</span>}{" "}
-                    <span className="text-xs text-muted-foreground">— {a.description}</span>
-                  </span>
-                </div>
-              );
-            })}
+            {codeBase
+              .filter((a) => !disabledBase.includes(a.key))
+              .map((a) => {
+                const Icon = SEASON_ICONS[a.icon] ?? SEASON_ICONS.star;
+                return (
+                  <div key={a.key} className="flex items-start gap-2">
+                    <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <span className="flex-1">
+                      <span className="font-medium">{a.name}</span>
+                      {a.scale && <span className="text-xs text-muted-foreground"> ≈</span>}{" "}
+                      <span className="text-xs text-muted-foreground">— {a.description}</span>
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="-my-1.5 size-7"
+                      aria-label={`Remover ${a.name}`}
+                      disabled={pending}
+                      onClick={() =>
+                        confirm(`Remover "${a.name}" das próximas temporadas?`) &&
+                        run(() => setBaseDisabled(a.key, true), "Removida das próximas temporadas.")
+                      }
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                );
+              })}
           </div>
+          {disabledBase.length > 0 && (
+            <div className="space-y-2 border-t pt-3">
+              <div className="text-sm font-semibold">Removidas</div>
+              {codeBase
+                .filter((a) => disabledBase.includes(a.key))
+                .map((a) => (
+                  <div key={a.key} className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span className="flex-1">
+                      <span className="font-medium line-through">{a.name}</span>{" "}
+                      <span className="text-xs">— {a.description}</span>
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending}
+                      onClick={() => run(() => setBaseDisabled(a.key, false), "Volta nas próximas temporadas.")}
+                    >
+                      <RotateCcw /> Restaurar
+                    </Button>
+                  </div>
+                ))}
+            </div>
+          )}
           {customBase.length > 0 && (
             <div className="space-y-2 border-t pt-3">
               <div className="text-sm font-semibold">Criadas pelo root</div>
