@@ -16,6 +16,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.4.3",
+    date: "2026-12-08T10:31:00-03:00",
+    title: "Lista base das temporadas editável",
+    changes: [
+      {
+        kind: "novo",
+        text: "Admin → Temporadas: o root pode remover qualquer conquista base (inclusive as que vêm de fábrica) e restaurá-las depois. Vale a partir da próxima temporada lançada; as já lançadas continuam com a lista de quando foram lançadas.",
+      },
+      {
+        kind: "melhoria",
+        text: "Pódio e Hat-trick saíram da lista base das temporadas.",
+      },
+    ],
+  },
+  {
     version: "1.4.2",
     date: "2026-12-07T11:17:00-03:00",
     title: "Ajuste de conquistas e faixas",

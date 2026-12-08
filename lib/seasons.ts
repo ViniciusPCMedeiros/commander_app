@@ -431,6 +431,9 @@ export const BASE_SEASON_ACHIEVEMENTS: SeasonAchievementInput[] = [
   { key: "campeao", name: "Campeão da temporada", icon: "trophy", rarity: "mythic", template: "champion", params: {} },
 ];
 
+/** Lista base do código sem as que o root tirou (season_base_disabled). */
+export const activeBase = (disabled: string[]) => BASE_SEASON_ACHIEVEMENTS.filter((a) => !disabled.includes(a.key));
+
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Monta a lista congelada de uma temporada: base (com números ajustados à duração) + temáticas. */

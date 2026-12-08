@@ -56,6 +56,12 @@ export async function loadCustomBase(supabase: SupabaseClient) {
   return (data ?? []) as { id: string; definition: SeasonAchievementInput; created_at: string }[];
 }
 
+/** Chaves das conquistas base do código que o root tirou da lista. */
+export async function loadDisabledBase(supabase: SupabaseClient): Promise<string[]> {
+  const { data } = await supabase.from("season_base_disabled").select("key");
+  return (data ?? []).map((r) => r.key as string);
+}
+
 export async function loadSeasonUnlocks(supabase: SupabaseClient, seasonId?: string): Promise<SeasonUnlockRow[]> {
   return fetchAll<SeasonUnlockRow>((from, to) => {
     let q = supabase.from("season_unlocks").select("season_id, user_id, achievement_key, unlocked_at, match_id");

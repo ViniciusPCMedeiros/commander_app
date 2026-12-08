@@ -8,6 +8,7 @@ import { RARITY_LABEL, type Rarity } from "@/lib/achievements";
 import { requireUser } from "@/lib/auth";
 import { isRoot } from "@/lib/roles";
 import {
+  activeBase,
   BASE_SEASON_ACHIEVEMENTS,
   freezeAchievements,
   KILL_REASONS,
@@ -20,7 +21,7 @@ import {
   type SeasonAchievementInput,
 } from "@/lib/seasons";
 import { publishSeasonNewspaper } from "@/lib/season-newspaper";
-import { closeDueSeasons, loadCustomBase, loadSeasons, pendingMatchesIn } from "@/lib/seasons-data";
+import { closeDueSeasons, loadCustomBase, loadDisabledBase, loadSeasons, pendingMatchesIn } from "@/lib/seasons-data";
 import { createAdminClient } from "@/lib/supabase/server";
 
 type Result = { error?: string };
@@ -185,6 +186,18 @@ export async function deleteBaseAchievement(id: string): Promise<Result> {
   return {};
 }
 
+/** Tira (ou devolve) uma conquista base do código das próximas temporadas. */
+export async function setBaseDisabled(key: string, disabled: boolean): Promise<Result> {
+  const { supabase, profile } = await requireRoot();
+  if (!BASE_SEASON_ACHIEVEMENTS.some((a) => a.key === key)) return { error: "Conquista base não encontrada." };
+  const { error } = disabled
+    ? await supabase.from("season_base_disabled").upsert({ key, disabled_by: profile.id })
+    : await supabase.from("season_base_disabled").delete().eq("key", key);
+  if (error) return { error: error.message };
+  revalidateSeasons();
+  return {};
+}
+
 export async function launchSeason(input: { themeId: string; startsAt: string; endsAt: string }): Promise<Result> {
   const { supabase, profile } = await requireRoot();
   const start = new Date(input.startsAt);
@@ -196,9 +209,13 @@ export async function launchSeason(input: { themeId: string; startsAt: string; e
 
   const { data: theme } = await supabase.from("season_themes").select("*").eq("id", input.themeId).single();
   if (!theme) return { error: "Tema não encontrado." };
-  const [seasons, customBase] = await Promise.all([loadSeasons(supabase), loadCustomBase(supabase)]);
+  const [seasons, customBase, disabled] = await Promise.all([
+    loadSeasons(supabase),
+    loadCustomBase(supabase),
+    loadDisabledBase(supabase),
+  ]);
   const achievements = freezeAchievements(
-    [...BASE_SEASON_ACHIEVEMENTS, ...customBase.map((b) => b.definition)],
+    [...activeBase(disabled), ...customBase.map((b) => b.definition)],
     theme.achievements as SeasonAchievementInput[],
     start,
     end,
